@@ -198,7 +198,7 @@
     </div>
   </div>
 
-  <!-- Quick Clinical Presets / Bundles -->
+  <!-- Quick Clinical Presets / Bundles (Always Visible) -->
   <div class="panel" id="preset-panel">
     <h3>Quick Clinical Presets / Bundles</h3>
     <div class="preset-row" id="preset-buttons"></div>
@@ -263,14 +263,13 @@ const DEFAULT_VIDEOS = [
   { id: "comm-board",  category: "SLP", title: "SLP - Communication Board", url: "REPLACE_WITH_COMMUNICATION_BOARD_URL" }
 ];
 
-// Presets match dynamically by discipline category (or optional video IDs/keywords)
-// so they always work regardless of which videos are in your synced YouTube playlists.
+// Core discipline presets (case-insensitive matching on category or title prefix)
 const CLINICAL_PRESETS = [
-  { name: "PT Complete Bundle", categories: ["PT"] },
-  { name: "OT Complete Bundle", categories: ["OT"] },
-  { name: "SLP Complete Bundle", categories: ["SLP"] },
-  { name: "PT + OT Mobility & ADL", categories: ["PT", "OT"] },
-  { name: "All Disciplines (PT / OT / SLP)", categories: ["PT", "OT", "SLP"] }
+  { name: "PT Complete Bundle", tokens: ["pt", "physical therapy"] },
+  { name: "OT Complete Bundle", tokens: ["ot", "occupational therapy"] },
+  { name: "SLP Complete Bundle", tokens: ["slp", "speech"] },
+  { name: "PT + OT Mobility & ADL", tokens: ["pt", "physical therapy", "ot", "occupational therapy"] },
+  { name: "All Disciplines (PT / OT / SLP)", tokens: ["pt", "physical therapy", "ot", "occupational therapy", "slp", "speech"] }
 ];
 
 const STORAGE_KEY = "reach_custom_videos_v1";
@@ -375,13 +374,18 @@ async function init() {
 }
 
 function resolvePresetIds(preset) {
-  if (Array.isArray(preset.categories) && preset.categories.length > 0) {
-    return allVideos
-      .filter(v => !v.isCustom && preset.categories.includes(v.category))
+  const standardVideos = allVideos.filter(v => !v.isCustom);
+  if (Array.isArray(preset.tokens) && preset.tokens.length > 0) {
+    return standardVideos
+      .filter(v => {
+        const cat = (v.category || "").trim().toLowerCase();
+        const title = (v.title || "").trim().toLowerCase();
+        return preset.tokens.some(tok => cat === tok || title.startsWith(`${tok} -`) || title.startsWith(`${tok}:`));
+      })
       .map(v => v.id);
   }
   if (Array.isArray(preset.ids)) {
-    return preset.ids.filter(id => allVideos.some(v => String(v.id) === String(id)));
+    return preset.ids.filter(id => standardVideos.some(v => String(v.id) === String(id)));
   }
   return [];
 }
@@ -389,18 +393,23 @@ function resolvePresetIds(preset) {
 function renderPresets() {
   const container = document.getElementById("preset-buttons");
   const panel = document.getElementById("preset-panel");
+  panel.style.display = "block";
   container.innerHTML = "";
 
-  let renderedCount = 0;
+  const coveredCategories = new Set();
+
   CLINICAL_PRESETS.forEach(p => {
     const matchedIds = resolvePresetIds(p);
-    if (matchedIds.length === 0) return;
+    matchedIds.forEach(id => {
+      const vid = allVideos.find(v => String(v.id) === String(id));
+      if (vid && vid.category) coveredCategories.add(vid.category.trim().toLowerCase());
+    });
 
-    renderedCount++;
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "preset-btn";
     btn.textContent = `${p.name} (${matchedIds.length})`;
+    btn.disabled = matchedIds.length === 0;
     btn.onclick = () => {
       selectedOrder = [...matchedIds];
       showStatus(`Applied preset: ${p.name}`);
@@ -409,7 +418,28 @@ function renderPresets() {
     container.appendChild(btn);
   });
 
-  panel.style.display = renderedCount > 0 ? "block" : "none";
+  // Automatically create preset buttons for any additional categories in videos.json
+  const extraCategories = new Map();
+  allVideos.filter(v => !v.isCustom && v.category).forEach(v => {
+    const key = v.category.trim().toLowerCase();
+    if (!coveredCategories.has(key)) {
+      if (!extraCategories.has(key)) extraCategories.set(key, { label: v.category.trim(), ids: [] });
+      extraCategories.get(key).ids.push(v.id);
+    }
+  });
+
+  extraCategories.forEach(({ label, ids }) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "preset-btn";
+    btn.textContent = `${label} Complete Bundle (${ids.length})`;
+    btn.onclick = () => {
+      selectedOrder = [...ids];
+      showStatus(`Applied preset: ${label} Complete Bundle`);
+      renderAll();
+    };
+    container.appendChild(btn);
+  });
 }
 
 function showStatus(msg) {
@@ -653,7 +683,6 @@ function renderCatalog() {
   const q = document.getElementById("search").value.toLowerCase();
   const groups = {};
 
-  // Exclude custom videos here since they are rendered inside the combined Custom Video box above
   allVideos.filter(v => !v.isCustom).forEach(v => {
     if (!groups[v.category]) groups[v.category] = [];
     groups[v.category].push(v);
