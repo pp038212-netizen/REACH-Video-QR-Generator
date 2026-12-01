@@ -35,11 +35,11 @@
     padding: 9px 14px; border: 0; border-radius: 7px; font-weight: bold;
     cursor: pointer; font-size: 13px; transition: background 0.15s;
   }
-  button:disabled { opacity: 0.6; cursor: not-allowed; }
+  button:disabled { opacity: 0.55; cursor: not-allowed; }
   .primary { background: #17365d; color: #fff; }
-  .primary:hover { background: #1f487a; }
+  .primary:hover:not(:disabled) { background: #1f487a; }
   .secondary { background: #e5e8ec; color: #222; }
-  .secondary:hover { background: #d6dbe1; }
+  .secondary:hover:not(:disabled) { background: #d6dbe1; }
   .toggle-active { background: #17365d; color: #fff; }
   .toggle-active:hover { background: #1f487a; }
   .count { font-weight: bold; margin-left: 6px; font-size: 14px; color: #17365d; }
@@ -49,7 +49,13 @@
     background: #fff; border-radius: 10px; padding: 15px 17px; margin-bottom: 16px;
     box-shadow: 0 1px 5px rgba(0,0,0,.08);
   }
-  .panel h3 { margin: 0 0 10px; font-size: 15px; color: #17365d; display: flex; align-items: center; justify-content: space-between; }
+  .panel h3 {
+    margin: 0 0 10px; font-size: 15px; color: #17365d;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  }
+  .panel-header-actions {
+    display: flex; align-items: center; gap: 10px;
+  }
 
   .preset-row { display: flex; flex-wrap: wrap; gap: 8px; }
   .preset-btn {
@@ -104,6 +110,10 @@
   }
 
   .order-list { display: flex; flex-direction: column; gap: 6px; }
+  .order-empty {
+    font-size: 13px; color: #64748b; padding: 10px 12px;
+    background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 7px;
+  }
   .order-item {
     display: flex; align-items: center; gap: 10px; padding: 8px 12px;
     background: #f8fafc; border: 1px solid #dce3ec; border-radius: 7px;
@@ -123,9 +133,9 @@
     padding: 4px 8px; font-size: 12px; background: #e2e8f0; color: #1e293b;
     border-radius: 5px;
   }
-  .mini-btn:hover { background: #cbd5e1; }
+  .mini-btn:hover:not(:disabled) { background: #cbd5e1; }
   .mini-btn.danger { background: #fee2e2; color: #b91c1c; }
-  .mini-btn.danger:hover { background: #fecaca; }
+  .mini-btn.danger:hover:not(:disabled) { background: #fecaca; }
 
   .category {
     background: #fff; border-radius: 10px; margin-bottom: 16px;
@@ -217,13 +227,18 @@
     </label>
   </div>
 
-  <!-- Reorderable PDF Queue -->
-  <div class="panel" id="order-panel" style="display:none;">
+  <!-- Reorderable PDF Queue (Always Visible) -->
+  <div class="panel" id="order-panel">
     <h3>
       <span>PDF Card Order (Drag or use arrows to reorder)</span>
-      <span style="font-size:12px;font-weight:normal;color:#555;">6 cards per page</span>
+      <span class="panel-header-actions">
+        <span style="font-size:12px;font-weight:normal;color:#555;">6 cards per page</span>
+        <button type="button" id="order-clear-btn" class="mini-btn danger" onclick="clearAll()" disabled>Clear All</button>
+      </span>
     </h3>
-    <div class="order-list" id="order-list"></div>
+    <div class="order-list" id="order-list">
+      <div class="order-empty">No videos selected yet. Check boxes below or choose a preset above to build your PDF handout.</div>
+    </div>
   </div>
 
   <!-- Combined Custom Video Panel: Input row first, saved custom videos listed right below -->
@@ -294,6 +309,23 @@ function isValidUrl(url) {
   } catch {
     return false;
   }
+}
+
+/* Strips leading playlist/category prefix (e.g., "REACH Recovery (...) - " or "REACH - ")
+   so PDF cards show the unique video title such as "PT - General Tips" */
+function getPdfCardTitle(video) {
+  let clean = (video.title || "").trim();
+  const cat = (video.category || "").trim();
+
+  if (cat && !["PT", "OT", "SLP", "Custom"].includes(cat)) {
+    const escapedCat = cat.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const catPrefixRegex = new RegExp(`^${escapedCat}\\s*[-:–—]\\s*`, "i");
+    clean = clean.replace(catPrefixRegex, "");
+  }
+
+  // Fallback strip if title still starts with "REACH ... - " before a discipline or title
+  clean = clean.replace(/^REACH(?:\s+Recovery\s*\([^)]*\))?\s*[-:–—]\s*/i, "");
+  return clean.trim() || video.title;
 }
 
 function loadSavedCustomVideos() {
@@ -414,7 +446,6 @@ function renderPresets() {
   allVideos.filter(v => !v.isCustom && v.category).forEach(v => {
     const label = v.category.trim();
     const key = label.toLowerCase();
-    // Skip creating redundant playlist buttons if category is literally just "pt", "ot", or "slp"
     if (["pt", "ot", "slp"].includes(key)) return;
     if (!playlistCategories.has(key)) playlistCategories.set(key, { label, ids: [] });
     playlistCategories.get(key).ids.push(v.id);
@@ -574,16 +605,15 @@ function renderCustomVideosList() {
 }
 
 function renderOrderList() {
-  const panel = document.getElementById("order-panel");
   const list = document.getElementById("order-list");
+  const clearBtn = document.getElementById("order-clear-btn");
+  clearBtn.disabled = selectedOrder.length === 0;
 
   if (selectedOrder.length === 0) {
-    panel.style.display = "none";
-    list.innerHTML = "";
+    list.innerHTML = `<div class="order-empty">No videos selected yet. Check boxes below or choose a preset above to build your PDF handout.</div>`;
     return;
   }
 
-  panel.style.display = "block";
   list.innerHTML = "";
 
   selectedOrder.forEach((id, idx) => {
@@ -624,7 +654,7 @@ function renderOrderList() {
 
     const title = document.createElement("span");
     title.className = "order-title";
-    title.textContent = v.title;
+    title.textContent = getPdfCardTitle(v);
 
     const controls = document.createElement("div");
     controls.className = "order-controls";
@@ -855,7 +885,7 @@ async function generatePDF() {
 
   const invalidItems = selected.filter(v => !isValidUrl(v.url));
   if (invalidItems.length > 0) {
-    const names = invalidItems.map(v => v.title).join(", ");
+    const names = invalidItems.map(v => getPdfCardTitle(v)).join(", ");
     const proceed = confirm(`Warning: The following selected item(s) have a placeholder or invalid URL and will not open a valid video when scanned:\n\n${names}\n\nGenerate PDF anyway?`);
     if (!proceed) return;
   }
@@ -937,7 +967,8 @@ async function generatePDF() {
       doc.setFont("helvetica", "bold");
       doc.setFontSize(11.5);
       doc.setTextColor(20, 20, 20);
-      const title = v.title.length <= 36 ? v.title : v.title.slice(0, 33) + "...";
+      const cleanTitle = getPdfCardTitle(v);
+      const title = cleanTitle.length <= 36 ? cleanTitle : cleanTitle.slice(0, 33) + "...";
       doc.text(title, x + cw / 2, cellTop + 0.27, { align: "center" });
 
       const qrDataUrl = await makeQrDataUrl(v.url);
