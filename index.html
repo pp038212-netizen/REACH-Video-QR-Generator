@@ -279,3 +279,1069 @@
         <span>Cards per page:</span>
         <select id="grid-layout" onchange="onLayoutChange()">
           <option value="6" selected>Standard (2×3 • 6 cards/page)</option>
+          <option value="4">Large Print (2×2 • 4 large cards/page)</option>
+        </select>
+      </label>
+      <label class="checkbox-inline">
+        <input type="checkbox" id="cut-lines" checked>
+        Dashed cut-line borders
+      </label>
+      <label class="checkbox-inline">
+        <input type="checkbox" id="show-short-url" checked>
+        Print short URL under QR code
+      </label>
+    </div>
+  </div>
+
+  <!-- Reorderable PDF Queue (Always Visible + Custom Title Override) -->
+  <div class="panel" id="order-panel">
+    <h3>
+      <span>PDF Card Order (Drag, reorder, or click ✎ to customize card label)</span>
+      <span class="panel-header-actions">
+        <span id="cards-per-page-label" style="font-size:12px;font-weight:normal;color:#555;">6 cards per page</span>
+        <button type="button" id="order-clear-btn" class="mini-btn danger" onclick="clearAll()" disabled>Clear All</button>
+      </span>
+    </h3>
+    <div class="order-list" id="order-list">
+      <div class="order-empty">No videos selected yet. Check boxes below or choose a preset above to build your PDF handout.</div>
+    </div>
+  </div>
+
+  <!-- Combined Custom Video Panel: Input row first, saved custom videos listed right below -->
+  <div class="panel">
+    <h3>+ Add Custom Video (Saved to This Browser)</h3>
+    <div class="input-grid">
+      <input id="custom-title" placeholder="Title (e.g., PT - Custom Balance Drill)">
+      <input id="custom-url" placeholder="Video URL (https://...)">
+      <button type="button" class="secondary" onclick="addCustomVideo()">Add Video</button>
+    </div>
+    <div class="saved-custom-list" id="saved-custom-list" style="display:none;"></div>
+  </div>
+
+  <div id="catalog"></div>
+</main>
+
+<div id="qr-staging"></div>
+
+<script>
+const DEFAULT_VIDEOS = [
+  { id: "K51748A5K-w", category: "PT", title: "PT - Ankle Pumps", url: "https://www.youtube.com/watch?v=K51748A5K-w" },
+  { id: "A9Y7D15A1wM", category: "PT", title: "PT - Heel Slides", url: "https://www.youtube.com/watch?v=A9Y7D15A1wM" },
+  { id: "iteGhjOc3ZQ", category: "PT", title: "PT - Leg Kicks", url: "https://www.youtube.com/watch?v=iteGhjOc3ZQ" },
+  { id: "wPM8icPu6H8", category: "PT", title: "PT - Bridging", url: "https://www.youtube.com/watch?v=wPM8icPu6H8" },
+  { id: "vA-rO9E-j3Q", category: "PT", title: "PT - Seated Marching", url: "https://www.youtube.com/watch?v=vA-rO9E-j3Q" },
+  { id: "k5K313X_y8I", category: "PT", title: "PT - Quad Set", url: "https://www.youtube.com/watch?v=k5K313X_y8I" },
+  { id: "jvl9-e157gY", category: "PT", title: "PT - Side Lying Hip Abduction", url: "https://www.youtube.com/watch?v=jvl9-e157gY" },
+  { id: "eIH7URpwrIQ", category: "PT", title: "PT - Sciatic Nerve Glides", url: "https://www.youtube.com/watch?v=eIH7URpwrIQ" },
+  { id: "E7e_fW38T60", category: "OT", title: "OT - Tendon Glides", url: "https://www.youtube.com/watch?v=E7e_fW38T60" },
+  { id: "y2A49A83i0A", category: "OT", title: "OT - Finger Opposition", url: "https://www.youtube.com/watch?v=y2A49A83i0A" },
+  { id: "T7s4n_6kZ_Y", category: "OT", title: "OT - Shoulder Range of Motion", url: "https://www.youtube.com/watch?v=T7s4n_6kZ_Y" },
+  { id: "m29W_L5518M", category: "OT", title: "OT - Adaptive Dressing", url: "https://www.youtube.com/watch?v=m29W_L5518M" },
+  { id: "0S97N0B4vY8", category: "SLP", title: "SLP - Effortful Swallow", url: "https://www.youtube.com/watch?v=0S97N0B4vY8" },
+  { id: "xP7c_cW9kR4", category: "SLP", title: "SLP - Mendelsohn Maneuver", url: "https://www.youtube.com/watch?v=xP7c_cW9kR4" },
+  { id: "X8P5T4x2L6k", category: "SLP", title: "SLP - Shaker Exercise", url: "https://www.youtube.com/watch?v=X8P5T4x2L6k" },
+  { id: "zL9Q2V8W1nM", category: "SLP", title: "SLP - Lip and Tongue Exercises", url: "https://www.youtube.com/watch?v=zL9Q2V8W1nM" },
+  { id: "comm-board",  category: "SLP", title: "SLP - Communication Board", url: "REPLACE_WITH_COMMUNICATION_BOARD_URL" }
+];
+
+const DISCIPLINE_REGEX = {
+  PT: /\b(PT|Physical Therapy)\b/i,
+  OT: /\b(OT|Occupational Therapy)\b/i,
+  SLP: /\b(SLP|Speech(?:-Language)?(?: Pathology| Therapy)?)\b/i
+};
+
+const CLINICAL_PRESETS = [
+  { name: "PT Complete Bundle", regex: DISCIPLINE_REGEX.PT },
+  { name: "OT Complete Bundle", regex: DISCIPLINE_REGEX.OT },
+  { name: "SLP Complete Bundle", regex: DISCIPLINE_REGEX.SLP },
+  { name: "PT + OT Mobility & ADL", regex: /\b(PT|Physical Therapy|OT|Occupational Therapy)\b/i },
+  { name: "All Disciplines (PT / OT / SLP)", regex: /\b(PT|Physical Therapy|OT|Occupational Therapy|SLP|Speech)\b/i }
+];
+
+const STORAGE_KEY = "reach_custom_videos_v1";
+const SAVED_PRESETS_KEY = "reach_saved_presets_v1";
+
+let allVideos = [];
+let selectedOrder = [];
+let titleOverrides = {}; // { [videoId]: "Custom printed label" }
+let editingOrderId = null;
+let collapsedCategories = new Set();
+let showSelectedOnly = false;
+let activeDiscipline = "ALL";
+let dragSourceIndex = null;
+
+function setSyncBadge(text, mode) {
+  const badge = document.getElementById("sync-status");
+  badge.textContent = text;
+  badge.className = "sync-pill" + (mode ? ` ${mode}` : "");
+}
+
+function isValidUrl(url) {
+  if (!url || typeof url !== "string") return false;
+  if (url.includes("REPLACE_WITH")) return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+/* Converts "REACH Recovery (Coma/Minimally Conscious) - PT - General Tips"
+   -> "PT - General Tips (Coma/Minimally Conscious)" */
+function getDefaultPdfCardTitle(video) {
+  let clean = (video.title || "").trim();
+  const cat = (video.category || "").trim();
+  let qualifier = "";
+
+  if (cat && !["PT", "OT", "SLP", "Custom"].includes(cat)) {
+    const escapedCat = cat.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const catPrefixRegex = new RegExp(`^${escapedCat}\\s*[-:–—]\\s*`, "i");
+    if (catPrefixRegex.test(clean)) {
+      const parenMatch = cat.match(/\(([^)]+)\)/);
+      if (parenMatch) qualifier = parenMatch[1].trim();
+      clean = clean.replace(catPrefixRegex, "");
+    }
+  }
+
+  const fallbackMatch = clean.match(/^REACH(?:\s+Recovery)?(?:\s*\(([^)]+)\))?\s*[-:–—]\s*/i);
+  if (fallbackMatch) {
+    if (!qualifier && fallbackMatch[1]) {
+      qualifier = fallbackMatch[1].trim();
+    }
+    clean = clean.slice(fallbackMatch[0].length);
+  }
+
+  clean = clean.trim() || video.title;
+
+  if (qualifier && !clean.toLowerCase().includes(qualifier.toLowerCase())) {
+    clean = `${clean} (${qualifier})`;
+  }
+
+  return clean;
+}
+
+function getEffectivePdfTitle(video) {
+  const key = String(video.id);
+  if (titleOverrides[key] && titleOverrides[key].trim()) {
+    return titleOverrides[key].trim();
+  }
+  return getDefaultPdfCardTitle(video);
+}
+
+/* Formats a compact link for the PDF card footer (e.g., youtu.be/K51748A5K-w) */
+function getShortDisplayUrl(url) {
+  if (!isValidUrl(url)) return "";
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname.includes("youtube.com")) {
+      const vid = parsed.searchParams.get("v");
+      if (vid) return `youtu.be/${vid}`;
+    }
+    if (parsed.hostname === "youtu.be") {
+      return `youtu.be${parsed.pathname}`;
+    }
+    return parsed.hostname.replace(/^www\./, "") + (parsed.pathname !== "/" ? parsed.pathname : "");
+  } catch {
+    return url;
+  }
+}
+
+/* Builds a clean filename from Handout Title / Patient Name if provided */
+function buildPdfFilename(headerText) {
+  if (!headerText) return "REACH_Video_QR_Codes.pdf";
+  const slug = headerText
+    .replace(/[^a-zA-Z0-9\s-_]/g, "")
+    .trim()
+    .replace(/\s+/g, "_")
+    .slice(0, 50);
+  if (!slug) return "REACH_Video_QR_Codes.pdf";
+  return slug.toUpperCase().startsWith("REACH") ? `${slug}.pdf` : `REACH_${slug}.pdf`;
+}
+
+function loadSavedCustomVideos() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((item, idx) => ({
+      ...item,
+      id: item.id ? String(item.id) : `custom-${Date.now()}-${idx}`,
+      category: "Custom",
+      isCustom: true
+    }));
+  } catch {
+    return [];
+  }
+}
+
+function saveCustomVideos() {
+  try {
+    const customs = allVideos.filter(v => v.isCustom);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(customs));
+  } catch (e) {
+    console.warn("Could not save custom videos to localStorage:", e);
+  }
+}
+
+function loadSavedUserPresets() {
+  try {
+    const raw = localStorage.getItem(SAVED_PRESETS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistUserPresets(list) {
+  try {
+    localStorage.setItem(SAVED_PRESETS_KEY, JSON.stringify(list));
+  } catch (e) {
+    console.warn("Could not save presets:", e);
+  }
+}
+
+function saveCurrentAsPreset() {
+  if (selectedOrder.length === 0) return;
+  const name = prompt("Enter a name for this saved handout preset (e.g., My TKA Day-1 Packet):");
+  if (!name || !name.trim()) return;
+
+  const presets = loadSavedUserPresets();
+  presets.push({
+    id: "preset-" + Date.now(),
+    name: name.trim(),
+    ids: [...selectedOrder],
+    overrides: { ...titleOverrides }
+  });
+  persistUserPresets(presets);
+  renderPresets();
+  showStatus(`Saved preset "${name.trim()}"!`);
+}
+
+function deleteUserPreset(presetId) {
+  const remaining = loadSavedUserPresets().filter(p => p.id !== presetId);
+  persistUserPresets(remaining);
+  renderPresets();
+  showStatus("Saved preset deleted.");
+}
+
+function deleteCustomVideo(targetId) {
+  const idStr = String(targetId);
+  selectedOrder = selectedOrder.filter(item => String(item) !== idStr);
+  delete titleOverrides[idStr];
+  allVideos = allVideos.filter(item => String(item.id) !== idStr);
+  saveCustomVideos();
+  showStatus("Custom video deleted.");
+  renderAll();
+}
+
+async function loadCatalogVideos() {
+  const savedCustoms = loadSavedCustomVideos();
+  try {
+    const res = await fetch(`./videos.json?t=${Date.now()}`, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const payload = await res.json();
+    const list = Array.isArray(payload) ? payload : payload.videos;
+    if (!Array.isArray(list) || list.length === 0) {
+      throw new Error("videos.json has no entries yet");
+    }
+    allVideos = [...list, ...savedCustoms];
+    const updatedLabel = payload.updated_at ? ` • synced ${payload.updated_at}` : "";
+    setSyncBadge(`Playlist Catalog Loaded (${list.length} videos${updatedLabel})`, "live");
+  } catch (err) {
+    console.warn("Using DEFAULT_VIDEOS fallback:", err);
+    allVideos = [...DEFAULT_VIDEOS, ...savedCustoms];
+    setSyncBadge("Using built-in catalog (run GitHub playlist sync to populate videos.json)", "fallback");
+  }
+}
+
+function applyShareParamsFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const preset = params.get("ids");
+  if (!preset) return;
+
+  preset.split(",").forEach(raw => {
+    const token = raw.trim();
+    if (!token) return;
+    const match = allVideos.find(v => String(v.id) === token);
+    if (match && !selectedOrder.includes(match.id)) {
+      selectedOrder.push(match.id);
+    }
+  });
+}
+
+async function init() {
+  await loadCatalogVideos();
+  applyShareParamsFromUrl();
+  renderPresets();
+  renderAll();
+}
+
+function resolvePresetIds(preset) {
+  const standardVideos = allVideos.filter(v => !v.isCustom);
+  if (preset.regex instanceof RegExp) {
+    return standardVideos
+      .filter(v => preset.regex.test(`${v.title || ""} ${v.category || ""}`))
+      .map(v => v.id);
+  }
+  if (Array.isArray(preset.ids)) {
+    return preset.ids.filter(id => allVideos.some(v => String(v.id) === String(id)));
+  }
+  return [];
+}
+
+function createPresetChip(label, onApply, onDelete = null) {
+  const chip = document.createElement("div");
+  chip.className = onDelete ? "preset-chip saved" : "preset-chip";
+
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "preset-btn";
+  btn.textContent = label;
+  btn.onclick = onApply;
+  chip.appendChild(btn);
+
+  if (onDelete) {
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "preset-del";
+    del.textContent = "✕";
+    del.title = "Delete saved preset";
+    del.onclick = (e) => {
+      e.stopPropagation();
+      onDelete();
+    };
+    chip.appendChild(del);
+  }
+
+  return chip;
+}
+
+function renderPresets() {
+  const container = document.getElementById("preset-buttons");
+  container.innerHTML = "";
+
+  // 1. User-saved presets from localStorage
+  const userPresets = loadSavedUserPresets();
+  userPresets.forEach(up => {
+    const validIds = (up.ids || []).filter(id => allVideos.some(v => String(v.id) === String(id)));
+    if (validIds.length === 0) return;
+
+    container.appendChild(
+      createPresetChip(
+        `★ ${up.name} (${validIds.length})`,
+        () => {
+          selectedOrder = [...validIds];
+          titleOverrides = up.overrides ? { ...up.overrides } : {};
+          editingOrderId = null;
+          showStatus(`Loaded saved preset: ${up.name}`);
+          renderAll();
+        },
+        () => deleteUserPreset(up.id)
+      )
+    );
+  });
+
+  // 2. Built-in discipline bundles
+  CLINICAL_PRESETS.forEach(p => {
+    const matchedIds = resolvePresetIds(p);
+    if (matchedIds.length === 0) return;
+
+    container.appendChild(
+      createPresetChip(`${p.name} (${matchedIds.length})`, () => {
+        selectedOrder = [...matchedIds];
+        editingOrderId = null;
+        showStatus(`Applied preset: ${p.name}`);
+        renderAll();
+      })
+    );
+  });
+
+  // 3. Playlist-level bundles
+  const playlistCategories = new Map();
+  allVideos.filter(v => !v.isCustom && v.category).forEach(v => {
+    const label = v.category.trim();
+    const key = label.toLowerCase();
+    if (["pt", "ot", "slp"].includes(key)) return;
+    if (!playlistCategories.has(key)) playlistCategories.set(key, { label, ids: [] });
+    playlistCategories.get(key).ids.push(v.id);
+  });
+
+  playlistCategories.forEach(({ label, ids }) => {
+    container.appendChild(
+      createPresetChip(`${label} Complete Bundle (${ids.length})`, () => {
+        selectedOrder = [...ids];
+        editingOrderId = null;
+        showStatus(`Applied preset: ${label} Complete Bundle`);
+        renderAll();
+      })
+    );
+  });
+}
+
+function showStatus(msg) {
+  const el = document.getElementById("status");
+  el.textContent = msg;
+  setTimeout(() => { if (el.textContent === msg) el.textContent = ""; }, 3000);
+}
+
+function setDisciplineFilter(disc) {
+  activeDiscipline = disc;
+  document.querySelectorAll("#discipline-pills .pill-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.disc === disc);
+  });
+  renderAll();
+}
+
+function matchesDisciplineFilter(video) {
+  if (activeDiscipline === "ALL") return true;
+  const rx = DISCIPLINE_REGEX[activeDiscipline];
+  if (!rx) return true;
+  return rx.test(`${video.title || ""} ${video.category || ""}`);
+}
+
+function toggleSelectedOnly() {
+  showSelectedOnly = !showSelectedOnly;
+  const btn = document.getElementById("selected-only-btn");
+  btn.className = showSelectedOnly ? "toggle-active" : "secondary";
+  btn.textContent = showSelectedOnly ? "Showing Selected Only" : "Show Selected Only";
+  renderAll();
+}
+
+function toggleCategoryCollapse(category) {
+  if (collapsedCategories.has(category)) collapsedCategories.delete(category);
+  else collapsedCategories.add(category);
+  renderCatalog();
+}
+
+function toggleCategorySelect(category, e) {
+  e.stopPropagation();
+  const catVideos = allVideos.filter(v => !v.isCustom && v.category === category);
+  const allChecked = catVideos.every(v => selectedOrder.includes(v.id));
+  if (allChecked) {
+    const catIds = new Set(catVideos.map(v => v.id));
+    selectedOrder = selectedOrder.filter(id => !catIds.has(id));
+  } else {
+    catVideos.forEach(v => {
+      if (!selectedOrder.includes(v.id)) selectedOrder.push(v.id);
+    });
+  }
+  renderAll();
+}
+
+function toggleVideo(id, checked) {
+  if (checked) {
+    if (!selectedOrder.includes(id)) selectedOrder.push(id);
+  } else {
+    selectedOrder = selectedOrder.filter(item => String(item) !== String(id));
+    if (String(editingOrderId) === String(id)) editingOrderId = null;
+  }
+  renderAll();
+}
+
+function getCardsPerPage() {
+  return Number(document.getElementById("grid-layout").value) || 6;
+}
+
+function onLayoutChange() {
+  const cpp = getCardsPerPage();
+  document.getElementById("cards-per-page-label").textContent = `${cpp} cards per page`;
+  updateCountBadge();
+}
+
+function renderAll() {
+  renderCustomVideosList();
+  renderCatalog();
+  renderOrderList();
+  updateCountBadge();
+  document.getElementById("save-preset-btn").disabled = selectedOrder.length === 0;
+}
+
+function updateCountBadge() {
+  const count = selectedOrder.length;
+  const cpp = getCardsPerPage();
+  const pages = count === 0 ? 0 : Math.ceil(count / cpp);
+  const pageLabel = pages === 1 ? "1 page" : `${pages} pages`;
+  document.getElementById("count-badge").textContent = `${count} selected (${pageLabel})`;
+}
+
+/* Renders saved custom videos directly inside the "+ Add Custom Video" panel */
+function renderCustomVideosList() {
+  const listEl = document.getElementById("saved-custom-list");
+  const q = document.getElementById("search").value.toLowerCase();
+  const customs = allVideos.filter(v => v.isCustom);
+
+  if (customs.length === 0) {
+    listEl.style.display = "none";
+    listEl.innerHTML = "";
+    return;
+  }
+
+  listEl.style.display = "flex";
+  listEl.innerHTML = "";
+
+  customs.forEach(v => {
+    const isSelected = selectedOrder.includes(v.id);
+    const matchesSearch = (v.title + " " + v.url).toLowerCase().includes(q);
+    const matchesFilter = (!showSelectedOnly || isSelected) && matchesDisciplineFilter(v);
+    if (!matchesSearch || !matchesFilter) return;
+
+    const row = document.createElement("div");
+    row.className = "saved-custom-row";
+
+    const label = document.createElement("label");
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = isSelected;
+    cb.onchange = () => toggleVideo(v.id, cb.checked);
+
+    const titleSpan = document.createElement("span");
+    titleSpan.className = "title";
+    titleSpan.textContent = v.title;
+
+    label.appendChild(cb);
+    label.appendChild(titleSpan);
+
+    const valid = isValidUrl(v.url);
+    if (!valid) {
+      const warn = document.createElement("span");
+      warn.className = "url-warning";
+      warn.textContent = "⚠ Invalid URL";
+      label.appendChild(warn);
+    }
+
+    row.appendChild(label);
+
+    const urlHint = document.createElement("span");
+    urlHint.className = "saved-custom-url";
+    urlHint.textContent = v.url;
+    urlHint.title = v.url;
+    row.appendChild(urlHint);
+
+    const preview = document.createElement("a");
+    preview.className = valid ? "preview-link" : "preview-link disabled";
+    preview.href = valid ? v.url : "#";
+    preview.target = "_blank";
+    preview.rel = "noopener noreferrer";
+    preview.textContent = "Preview ↗";
+    row.appendChild(preview);
+
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "remove-btn";
+    del.textContent = "Delete";
+    del.title = "Delete saved custom video";
+    del.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      deleteCustomVideo(v.id);
+    };
+    row.appendChild(del);
+
+    listEl.appendChild(row);
+  });
+
+  if (listEl.children.length === 0) {
+    listEl.style.display = "none";
+  }
+}
+
+function renderOrderList() {
+  const list = document.getElementById("order-list");
+  const clearBtn = document.getElementById("order-clear-btn");
+  clearBtn.disabled = selectedOrder.length === 0;
+
+  if (selectedOrder.length === 0) {
+    list.innerHTML = `<div class="order-empty">No videos selected yet. Check boxes below or choose a preset above to build your PDF handout.</div>`;
+    return;
+  }
+
+  list.innerHTML = "";
+
+  selectedOrder.forEach((id, idx) => {
+    const v = allVideos.find(item => String(item.id) === String(id));
+    if (!v) return;
+
+    const idStr = String(v.id);
+    const isEditing = editingOrderId === idStr;
+    const hasOverride = Boolean(titleOverrides[idStr]);
+
+    const row = document.createElement("div");
+    row.className = "order-item";
+    row.draggable = !isEditing;
+
+    row.ondragstart = () => {
+      if (isEditing) return;
+      dragSourceIndex = idx;
+      row.classList.add("dragging");
+    };
+    row.ondragend = () => {
+      dragSourceIndex = null;
+      row.classList.remove("dragging");
+    };
+    row.ondragover = (e) => {
+      e.preventDefault();
+    };
+    row.ondrop = (e) => {
+      e.preventDefault();
+      if (dragSourceIndex === null || dragSourceIndex === idx) return;
+      const moved = selectedOrder.splice(dragSourceIndex, 1)[0];
+      selectedOrder.splice(idx, 0, moved);
+      renderAll();
+    };
+
+    const handle = document.createElement("span");
+    handle.className = "drag-handle";
+    handle.textContent = "☰";
+    handle.title = "Drag to reorder";
+
+    const num = document.createElement("span");
+    num.className = "order-num";
+    num.textContent = idx + 1;
+
+    row.appendChild(handle);
+    row.appendChild(num);
+
+    const controls = document.createElement("div");
+    controls.className = "order-controls";
+
+    if (isEditing) {
+      const input = document.createElement("input");
+      input.type = "text";
+      input.className = "order-edit-input";
+      input.value = getEffectivePdfTitle(v);
+      input.placeholder = getDefaultPdfCardTitle(v);
+
+      const commitEdit = () => {
+        const val = input.value.trim();
+        const def = getDefaultPdfCardTitle(v);
+        if (!val || val === def) delete titleOverrides[idStr];
+        else titleOverrides[idStr] = val;
+        editingOrderId = null;
+        renderOrderList();
+      };
+
+      input.onkeydown = (e) => {
+        if (e.key === "Enter") { e.preventDefault(); commitEdit(); }
+        if (e.key === "Escape") { editingOrderId = null; renderOrderList(); }
+      };
+
+      const saveBtn = document.createElement("button");
+      saveBtn.type = "button";
+      saveBtn.className = "mini-btn";
+      saveBtn.textContent = "Save";
+      saveBtn.onclick = commitEdit;
+
+      row.appendChild(input);
+      controls.appendChild(saveBtn);
+      row.appendChild(controls);
+      list.appendChild(row);
+      setTimeout(() => { input.focus(); input.select(); }, 0);
+      return;
+    }
+
+    const title = document.createElement("span");
+    title.className = hasOverride ? "order-title edited" : "order-title";
+    title.textContent = getEffectivePdfTitle(v);
+    if (hasOverride) title.title = `Original: ${getDefaultPdfCardTitle(v)}`;
+    row.appendChild(title);
+
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "mini-btn";
+    editBtn.textContent = "✎";
+    editBtn.title = "Customize card label for this PDF";
+    editBtn.onclick = () => {
+      editingOrderId = idStr;
+      renderOrderList();
+    };
+    controls.appendChild(editBtn);
+
+    if (hasOverride) {
+      const resetBtn = document.createElement("button");
+      resetBtn.type = "button";
+      resetBtn.className = "mini-btn";
+      resetBtn.textContent = "↺";
+      resetBtn.title = "Reset to default card title";
+      resetBtn.onclick = () => {
+        delete titleOverrides[idStr];
+        renderOrderList();
+      };
+      controls.appendChild(resetBtn);
+    }
+
+    const upBtn = document.createElement("button");
+    upBtn.type = "button";
+    upBtn.className = "mini-btn";
+    upBtn.textContent = "↑";
+    upBtn.title = "Move up";
+    upBtn.disabled = idx === 0;
+    upBtn.onclick = () => {
+      [selectedOrder[idx - 1], selectedOrder[idx]] = [selectedOrder[idx], selectedOrder[idx - 1]];
+      renderAll();
+    };
+
+    const downBtn = document.createElement("button");
+    downBtn.type = "button";
+    downBtn.className = "mini-btn";
+    downBtn.textContent = "↓";
+    downBtn.title = "Move down";
+    downBtn.disabled = idx === selectedOrder.length - 1;
+    downBtn.onclick = () => {
+      [selectedOrder[idx + 1], selectedOrder[idx]] = [selectedOrder[idx], selectedOrder[idx + 1]];
+      renderAll();
+    };
+
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "mini-btn danger";
+    removeBtn.textContent = "✕";
+    removeBtn.title = "Remove from selection";
+    removeBtn.onclick = () => toggleVideo(id, false);
+
+    controls.appendChild(upBtn);
+    controls.appendChild(downBtn);
+    controls.appendChild(removeBtn);
+
+    row.appendChild(controls);
+    list.appendChild(row);
+  });
+}
+
+function renderCatalog() {
+  const container = document.getElementById("catalog");
+  const q = document.getElementById("search").value.toLowerCase();
+  const groups = {};
+
+  allVideos.filter(v => !v.isCustom).forEach(v => {
+    if (!groups[v.category]) groups[v.category] = [];
+    groups[v.category].push(v);
+  });
+
+  container.innerHTML = "";
+  Object.entries(groups).forEach(([category, vids]) => {
+    const isCollapsed = collapsedCategories.has(category);
+    const section = document.createElement("section");
+    section.className = "category";
+
+    const headerBar = document.createElement("div");
+    headerBar.className = "category-header";
+    headerBar.onclick = () => toggleCategoryCollapse(category);
+
+    const arrow = document.createElement("span");
+    arrow.className = "collapse-arrow";
+    arrow.textContent = isCollapsed ? "▸" : "▾";
+
+    const h2 = document.createElement("h2");
+    h2.textContent = category;
+
+    const countSpan = document.createElement("span");
+    countSpan.className = "cat-count";
+    countSpan.textContent = `(${vids.length})`;
+
+    const allChecked = vids.every(v => selectedOrder.includes(v.id));
+    const catBtn = document.createElement("button");
+    catBtn.type = "button";
+    catBtn.className = "cat-select-btn";
+    catBtn.textContent = allChecked ? `Clear ${category}` : `Select All ${category}`;
+    catBtn.onclick = (e) => toggleCategorySelect(category, e);
+
+    headerBar.appendChild(arrow);
+    headerBar.appendChild(h2);
+    headerBar.appendChild(countSpan);
+    headerBar.appendChild(catBtn);
+    section.appendChild(headerBar);
+
+    let visibleCount = 0;
+    vids.forEach(v => {
+      const isSelected = selectedOrder.includes(v.id);
+      const matchesSearch = (v.title + " " + v.category).toLowerCase().includes(q);
+      const matchesFilter = (!showSelectedOnly || isSelected) && matchesDisciplineFilter(v);
+      const visible = matchesSearch && matchesFilter;
+      if (visible) visibleCount++;
+
+      const row = document.createElement("div");
+      row.className = "video";
+      row.style.display = (!isCollapsed && visible) ? "flex" : "none";
+
+      const label = document.createElement("label");
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = isSelected;
+      cb.onchange = () => toggleVideo(v.id, cb.checked);
+
+      const span = document.createElement("span");
+      span.className = "title";
+      span.textContent = v.title;
+
+      label.appendChild(cb);
+      label.appendChild(span);
+
+      const valid = isValidUrl(v.url);
+      if (!valid) {
+        const warn = document.createElement("span");
+        warn.className = "url-warning";
+        warn.textContent = "⚠ Invalid / Placeholder URL";
+        warn.title = `Current URL (${v.url}) is not a valid web link.`;
+        label.appendChild(warn);
+      }
+
+      row.appendChild(label);
+
+      const preview = document.createElement("a");
+      preview.className = valid ? "preview-link" : "preview-link disabled";
+      preview.href = valid ? v.url : "#";
+      preview.target = "_blank";
+      preview.rel = "noopener noreferrer";
+      preview.textContent = "Preview ↗";
+      row.appendChild(preview);
+
+      section.appendChild(row);
+    });
+
+    if (visibleCount === 0 && (q || showSelectedOnly || activeDiscipline !== "ALL")) {
+      section.style.display = "none";
+    }
+    container.appendChild(section);
+  });
+}
+
+function selectAll() {
+  allVideos.forEach(v => {
+    if (!selectedOrder.includes(v.id)) selectedOrder.push(v.id);
+  });
+  renderAll();
+}
+
+function clearAll() {
+  selectedOrder = [];
+  titleOverrides = {};
+  editingOrderId = null;
+  renderAll();
+}
+
+function addCustomVideo() {
+  const titleEl = document.getElementById("custom-title");
+  const urlEl = document.getElementById("custom-url");
+  const title = titleEl.value.trim();
+  const url = urlEl.value.trim();
+
+  if (!title || !url) {
+    alert("Please enter both a title and a URL.");
+    return;
+  }
+  if (!isValidUrl(url)) {
+    const proceed = confirm("Warning: That URL does not start with http:// or https://. Add it anyway?");
+    if (!proceed) return;
+  }
+
+  const newId = "custom-" + Date.now();
+  allVideos.push({ id: newId, category: "Custom", title: title, url: url, isCustom: true });
+  selectedOrder.push(newId);
+  saveCustomVideos();
+
+  titleEl.value = "";
+  urlEl.value = "";
+  showStatus("Custom video saved to browser!");
+  renderAll();
+}
+
+function copyShareLink() {
+  const shareableIds = selectedOrder.filter(id => !String(id).startsWith("custom-"));
+  if (shareableIds.length === 0) {
+    alert("Select at least one playlist/catalog video to copy a shareable link.");
+    return;
+  }
+  const url = new URL(window.location.href);
+  url.searchParams.set("ids", shareableIds.join(","));
+  navigator.clipboard.writeText(url.toString()).then(() => {
+    showStatus("Link copied to clipboard!");
+  });
+}
+
+function makeQrDataUrl(text) {
+  return new Promise((resolve) => {
+    const staging = document.getElementById("qr-staging");
+    staging.innerHTML = "";
+    new QRCode(staging, {
+      text: text,
+      width: 360,
+      height: 360,
+      colorDark: "#000000",
+      colorLight: "#ffffff",
+      correctLevel: QRCode.CorrectLevel.M
+    });
+    setTimeout(() => {
+      const canvas = staging.querySelector("canvas");
+      if (canvas) {
+        resolve(canvas.toDataURL("image/png"));
+      } else {
+        const img = staging.querySelector("img");
+        resolve(img ? img.src : "");
+      }
+    }, 30);
+  });
+}
+
+async function generatePDF(mode = "download") {
+  const selected = selectedOrder
+    .map(id => allVideos.find(v => String(v.id) === String(id)))
+    .filter(Boolean);
+
+  if (selected.length === 0) {
+    alert("Please select at least one video.");
+    return;
+  }
+
+  const invalidItems = selected.filter(v => !isValidUrl(v.url));
+  if (invalidItems.length > 0) {
+    const names = invalidItems.map(v => getEffectivePdfTitle(v)).join(", ");
+    const proceed = confirm(`Warning: The following selected item(s) have a placeholder or invalid URL and will not open a valid video when scanned:\n\n${names}\n\nGenerate PDF anyway?`);
+    if (!proceed) return;
+  }
+
+  const dlBtn = document.getElementById("gen-btn");
+  const prBtn = document.getElementById("print-btn");
+  dlBtn.disabled = true;
+  prBtn.disabled = true;
+  if (mode === "print") prBtn.textContent = "Preparing Print...";
+  else dlBtn.textContent = "Generating PDF...";
+
+  try {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: "portrait", unit: "in", format: "letter" });
+    const pw = 8.5, ph = 11.0;
+    const cardsPerPage = getCardsPerPage();
+    const cols = 2;
+    const rows = cardsPerPage === 4 ? 2 : 3;
+    const mx = 0.55;
+
+    const headerText = document.getElementById("handout-header").value.trim();
+    const notesText = document.getElementById("handout-notes").value.trim();
+    const drawCutLines = document.getElementById("cut-lines").checked;
+    const showShortUrl = document.getElementById("show-short-url").checked;
+
+    const hasTopBanner = Boolean(headerText || notesText);
+    const topMargin = hasTopBanner ? 1.15 : 0.55;
+    const bottomMargin = 0.50;
+    const cw = (pw - 2 * mx) / cols;
+    const ch = (ph - topMargin - bottomMargin) / rows;
+
+    // Larger QR code when using Large Print 2x2 mode
+    let qrSize;
+    if (cardsPerPage === 4) {
+      qrSize = hasTopBanner ? 2.25 : 2.45;
+    } else {
+      qrSize = hasTopBanner ? 1.50 : 1.66;
+    }
+
+    function drawPageHeader(pageNum, totalPages) {
+      if (!hasTopBanner) return;
+      let yCursor = 0.45;
+      if (headerText) {
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(14);
+        doc.setTextColor(23, 54, 93);
+        doc.text(headerText, mx, yCursor);
+        yCursor += 0.22;
+      }
+      if (notesText) {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(10);
+        doc.setTextColor(60, 60, 60);
+        const wrapped = doc.splitTextToSize(notesText, pw - 2 * mx);
+        doc.text(wrapped[0], mx, yCursor);
+      }
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(120, 120, 120);
+      doc.text(`Page ${pageNum} of ${totalPages}`, pw - mx, 0.45, { align: "right" });
+
+      doc.setDrawColor(200, 208, 218);
+      doc.setLineDashPattern([], 0);
+      doc.line(mx, topMargin - 0.12, pw - mx, topMargin - 0.12);
+      doc.setTextColor(0, 0, 0);
+    }
+
+    const totalPages = Math.ceil(selected.length / cardsPerPage);
+
+    for (let i = 0; i < selected.length; i++) {
+      const v = selected[i];
+      const pos = i % cardsPerPage;
+      const pageNum = Math.floor(i / cardsPerPage) + 1;
+
+      if (pos === 0) {
+        if (i > 0) doc.addPage();
+        drawPageHeader(pageNum, totalPages);
+      }
+
+      const col = pos % cols;
+      const row = Math.floor(pos / cols);
+      const x = mx + col * cw;
+      const cellTop = topMargin + row * ch;
+
+      if (drawCutLines) {
+        doc.setDrawColor(190, 196, 204);
+        doc.setLineDashPattern([0.06, 0.06], 0);
+        doc.rect(x + 0.04, cellTop + 0.04, cw - 0.08, ch - 0.08);
+        doc.setLineDashPattern([], 0);
+      }
+
+      // 2-line wrapped centered card title
+      const cleanTitle = getEffectivePdfTitle(v);
+      const titleFontSize = cardsPerPage === 4 ? 12.5 : 10.5;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(titleFontSize);
+      doc.setTextColor(20, 20, 20);
+      const maxTitleWidth = cw - 0.32;
+      const wrappedTitle = doc.splitTextToSize(cleanTitle, maxTitleWidth).slice(0, 2);
+      const lineSpacing = cardsPerPage === 4 ? 0.19 : 0.16;
+      const firstLineY = cellTop + (cardsPerPage === 4 ? 0.30 : 0.24);
+      wrappedTitle.forEach((line, lineIdx) => {
+        doc.text(line, x + cw / 2, firstLineY + lineIdx * lineSpacing, { align: "center" });
+      });
+
+      // QR Code positioned cleanly between wrapped header and footer
+      const qrDataUrl = await makeQrDataUrl(v.url);
+      const qx = x + (cw - qrSize) / 2;
+      const verticalOffset = wrappedTitle.length > 1 ? 0.06 : 0.02;
+      const qy = cellTop + (ch - qrSize) / 2 + verticalOffset;
+      doc.addImage(qrDataUrl, "PNG", qx, qy, qrSize, qrSize);
+
+      // Footer instruction + optional short URL
+      const shortUrl = showShortUrl ? getShortDisplayUrl(v.url) : "";
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(cardsPerPage === 4 ? 9 : 8);
+      doc.setTextColor(80, 80, 80);
+      const scanLabelY = shortUrl ? (cellTop + ch - 0.25) : (cellTop + ch - 0.16);
+      doc.text("Scan to watch video", x + cw / 2, scanLabelY, { align: "center" });
+
+      if (shortUrl) {
+        doc.setFontSize(cardsPerPage === 4 ? 8 : 7.2);
+        doc.setTextColor(115, 115, 115);
+        doc.text(shortUrl, x + cw / 2, cellTop + ch - 0.12, { align: "center" });
+      }
+    }
+
+    if (mode === "print") {
+      doc.autoPrint();
+      const blobUrl = doc.output("bloburl");
+      window.open(blobUrl, "_blank");
+    } else {
+      doc.save(buildPdfFilename(headerText));
+    }
+  } finally {
+    dlBtn.disabled = false;
+    prBtn.disabled = false;
+    dlBtn.textContent = "Download QR PDF";
+    prBtn.textContent = "Print PDF";
+  }
+}
+
+document.getElementById("search").addEventListener("input", renderAll);
+init();
+</script>
+</body>
+</html>
