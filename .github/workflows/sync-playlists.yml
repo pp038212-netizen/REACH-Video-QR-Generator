@@ -1,0 +1,84 @@
+name: Sync YouTube Playlists to videos.json
+
+on:
+  workflow_dispatch: # Adds a manual "Run workflow" button in GitHub Actions
+  schedule:
+    - cron: "0 6 * * 1" # Also auto-runs every Monday at 6:00 AM UTC
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python and yt-dlp
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install yt-dlp
+        run: pip install -q yt-dlp
+
+      - name: Parse playlists into videos.json
+        run: |
+          python3 - << 'EOF'
+          import json, re, subprocess
+          from datetime import datetime, timezone
+
+          with open("playlists.json", "r", encoding="utf-8") as f:
+              playlists = json.load(f)
+
+          videos = []
+          for category, url in playlists.items():
+              if not url or "YOUR_" in url:
+                  continue
+              cmd = [
+                  "yt-dlp",
+                  "--flat-playlist",
+                  "--dump-single-json",
+                  "--no-warnings",
+                  url
+              ]
+              raw = subprocess.check_output(cmd, text=True)
+              data = json.loads(raw)
+
+              for entry in data.get("entries") or []:
+                  vid_id = entry.get("id")
+                  title = (entry.get("title") or "").strip()
+                  if not vid_id or title in ("[Deleted video]", "[Private video]", "Deleted video", "Private video"):
+                      continue
+                  if not re.match(rf"^{re.escape(category)}\s*[-:]", title, re.I):
+                      title = f"{category} - {title}"
+                  videos.append({
+                      "id": vid_id,
+                      "category": category,
+                      "title": title,
+                      "url": f"https://www.youtube.com/watch?v={vid_id}"
+                  })
+
+          output = {
+              "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+              "videos": videos
+          }
+
+          with open("videos.json", "w", encoding="utf-8") as f:
+              json.dump(output, f, indent=2, ensure_ascii=False)
+
+          print(f"Wrote {len(videos)} videos to videos.json")
+          EOF
+
+      - name: Commit updated videos.json if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add videos.json
+          if git diff --staged --quiet; then
+            echo "No playlist changes detected."
+          else
+            git commit -m "chore: sync YouTube playlists to videos.json"
+            git push
+          fi
