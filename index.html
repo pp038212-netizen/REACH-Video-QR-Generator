@@ -26,10 +26,20 @@
     border-radius: 10px; box-shadow: 0 2px 12px rgba(0,0,0,.12); margin-bottom: 18px;
   }
   .search-row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
+  .search-wrap {
+    position: relative; flex: 1; min-width: 220px; display: flex; align-items: center;
+  }
   .search {
-    flex: 1; min-width: 220px; padding: 10px 12px; border: 1px solid #ccd1d8;
+    width: 100%; padding: 10px 34px 10px 12px; border: 1px solid #ccd1d8;
     border-radius: 7px; font-size: 15px;
   }
+  .search-clear-btn {
+    position: absolute; right: 7px; top: 50%; transform: translateY(-50%);
+    background: transparent; color: #64748b; border: 0; padding: 4px 7px;
+    font-size: 14px; font-weight: bold; border-radius: 5px; line-height: 1;
+    display: none;
+  }
+  .search-clear-btn:hover { background: #e2e8f0; color: #1e293b; }
   .filter-pills { display: flex; gap: 5px; flex-wrap: wrap; }
   .pill-btn {
     padding: 8px 13px; border-radius: 999px; font-size: 13px; font-weight: bold;
@@ -238,7 +248,10 @@
 <main>
   <div class="toolbar">
     <div class="search-row">
-      <input id="search" class="search" placeholder="Search videos by title or discipline...">
+      <div class="search-wrap">
+        <input id="search" class="search" placeholder="Search videos by title or discipline...">
+        <button type="button" id="search-clear-btn" class="search-clear-btn" title="Clear search" onclick="clearSearch()">✕</button>
+      </div>
       <div class="filter-pills" id="discipline-pills">
         <button type="button" class="pill-btn active" data-disc="ALL" onclick="setDisciplineFilter('ALL')">All</button>
         <button type="button" class="pill-btn" data-disc="PT" onclick="setDisciplineFilter('PT')">PT</button>
@@ -250,7 +263,6 @@
     <div class="btn-row">
       <button type="button" class="secondary" onclick="selectAll()">Select All</button>
       <button type="button" class="secondary" onclick="clearAll()">Clear All</button>
-      <button type="button" class="secondary" onclick="copyShareLink()">Copy Link to Selection</button>
       <button type="button" id="gen-btn" class="primary" onclick="generatePDF('download')">Download QR PDF</button>
       <button type="button" id="print-btn" class="print-btn" onclick="generatePDF('print')">Print PDF</button>
       <span class="count" id="count-badge">0 selected (0 pages)</span>
@@ -362,7 +374,7 @@ const SAVED_PRESETS_KEY = "reach_saved_presets_v1";
 let allVideos = [];
 let selectedOrder = [];
 let titleOverrides = {};
-let activePresetName = ""; // Tracks active preset/bundle name for Smart PDF Filename
+let activePresetName = "";
 let editingOrderId = null;
 let collapsedCategories = new Set();
 let showSelectedOnly = false;
@@ -706,6 +718,18 @@ function showStatus(msg) {
   setTimeout(() => { if (el.textContent === msg) el.textContent = ""; }, 3000);
 }
 
+function clearSearch() {
+  const searchInput = document.getElementById("search");
+  searchInput.value = "";
+  renderAll();
+  searchInput.focus();
+}
+
+function updateSearchClearVisibility() {
+  const hasText = document.getElementById("search").value.length > 0;
+  document.getElementById("search-clear-btn").style.display = hasText ? "inline-block" : "none";
+}
+
 function setDisciplineFilter(disc) {
   activeDiscipline = disc;
   document.querySelectorAll("#discipline-pills .pill-btn").forEach(btn => {
@@ -774,6 +798,7 @@ function onLayoutChange() {
 }
 
 function renderAll() {
+  updateSearchClearVisibility();
   renderCustomVideosList();
   renderCatalog();
   renderOrderList();
@@ -1173,19 +1198,6 @@ function addCustomVideo() {
   renderAll();
 }
 
-function copyShareLink() {
-  const shareableIds = selectedOrder.filter(id => !String(id).startsWith("custom-"));
-  if (shareableIds.length === 0) {
-    alert("Select at least one playlist/catalog video to copy a shareable link.");
-    return;
-  }
-  const url = new URL(window.location.href);
-  url.searchParams.set("ids", shareableIds.join(","));
-  navigator.clipboard.writeText(url.toString()).then(() => {
-    showStatus("Link copied to clipboard!");
-  });
-}
-
 function makeQrDataUrl(text) {
   return new Promise((resolve) => {
     const staging = document.getElementById("qr-staging");
@@ -1254,7 +1266,6 @@ async function generatePDF(mode = "download") {
     const cw = (pw - 2 * mx) / cols;
     const ch = (ph - topMargin - bottomMargin) / rows;
 
-    // Sized to leave clean clearance above the two-line footer and dashed cut-line border
     let qrSize;
     if (cardsPerPage === 4) {
       qrSize = hasTopBanner ? 2.15 : 2.35;
@@ -1315,7 +1326,6 @@ async function generatePDF(mode = "download") {
         doc.setLineDashPattern([], 0);
       }
 
-      // 2-line wrapped centered card title
       const cleanTitle = getEffectivePdfTitle(v);
       const titleFontSize = cardsPerPage === 4 ? 12.5 : 10.5;
       doc.setFont("helvetica", "bold");
@@ -1329,7 +1339,6 @@ async function generatePDF(mode = "download") {
         doc.text(line, x + cw / 2, firstLineY + lineIdx * lineSpacing, { align: "center" });
       });
 
-      // QR Code centered vertically in the safe zone between title and footer
       const qrDataUrl = await makeQrDataUrl(v.url);
       const qx = x + (cw - qrSize) / 2;
       const titleBottomY = firstLineY + (wrappedTitle.length - 1) * lineSpacing + 0.08;
@@ -1337,7 +1346,6 @@ async function generatePDF(mode = "download") {
       const qy = titleBottomY + Math.max(0.04, (footerTopY - titleBottomY - qrSize) / 2);
       doc.addImage(qrDataUrl, "PNG", qx, qy, qrSize, qrSize);
 
-      // Footer instruction + optional short URL safely inside the cut-line border (ch - 0.04)
       const shortUrl = showShortUrl ? getShortDisplayUrl(v.url) : "";
       doc.setFont("helvetica", "normal");
       doc.setFontSize(cardsPerPage === 4 ? 9 : 8);
