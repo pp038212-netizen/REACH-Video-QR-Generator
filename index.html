@@ -12,6 +12,13 @@
   header { background: #17365d; color: #fff; padding: 24px 34px; }
   header h1 { margin: 0 0 6px; font-size: 26px; }
   header p { margin: 0; opacity: .9; font-size: 14px; }
+  .sync-pill {
+    display: inline-block; margin-top: 10px; padding: 4px 10px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; background: rgba(255,255,255,0.16); color: #fff;
+  }
+  .sync-pill.live { background: #15803d; }
+  .sync-pill.fallback { background: #b45309; }
+
   main { max-width: 1100px; margin: 20px auto 70px; padding: 0 18px; }
 
   .toolbar {
@@ -44,7 +51,6 @@
   }
   .panel h3 { margin: 0 0 10px; font-size: 15px; color: #17365d; display: flex; align-items: center; justify-content: space-between; }
 
-  /* Presets */
   .preset-row { display: flex; flex-wrap: wrap; gap: 8px; }
   .preset-btn {
     background: #eef3f9; color: #17365d; border: 1px solid #c5d4e6;
@@ -52,7 +58,6 @@
   }
   .preset-btn:hover { background: #17365d; color: #fff; }
 
-  /* Handout customization & Custom Video Inputs */
   .input-grid { display: flex; flex-wrap: wrap; gap: 8px; }
   .input-grid input {
     flex: 1; min-width: 200px; padding: 9px 11px; border: 1px solid #ccd1d8;
@@ -63,7 +68,6 @@
     font-weight: 600; color: #333; margin-top: 8px; cursor: pointer;
   }
 
-  /* Reorderable Selected Queue */
   .order-list { display: flex; flex-direction: column; gap: 6px; }
   .order-item {
     display: flex; align-items: center; gap: 10px; padding: 8px 12px;
@@ -88,7 +92,6 @@
   .mini-btn.danger { background: #fee2e2; color: #b91c1c; }
   .mini-btn.danger:hover { background: #fecaca; }
 
-  /* Categories */
   .category {
     background: #fff; border-radius: 10px; margin-bottom: 16px;
     overflow: hidden; box-shadow: 0 1px 5px rgba(0,0,0,.08);
@@ -100,9 +103,10 @@
   .category-header:hover { background: #dfe5ec; }
   .collapse-arrow { font-size: 14px; color: #17365d; width: 16px; display: inline-block; }
   .category-header h2 { margin: 0; font-size: 17px; }
+  .cat-count { font-size: 12px; color: #555; font-weight: normal; }
   .cat-select-btn {
     background: #fff; color: #17365d; border: 1px solid #cbd2d9;
-    padding: 5px 11px; font-size: 12px; border-radius: 6px;
+    padding: 5px 11px; font-size: 12px; border-radius: 6px; margin-left: auto;
   }
   .cat-select-btn:hover { background: #17365d; color: #fff; border-color: #17365d; }
 
@@ -140,6 +144,7 @@
 <header>
   <h1>REACH Educational Video QR Generator</h1>
   <p>Select exercises, customize handout details, reorder cards, and download a print-ready PDF.</p>
+  <div id="sync-status" class="sync-pill">Loading video catalog...</div>
 </header>
 
 <main>
@@ -159,7 +164,7 @@
   </div>
 
   <!-- Clinical Presets -->
-  <div class="panel">
+  <div class="panel" id="preset-panel">
     <h3>Quick Clinical Presets / Bundles</h3>
     <div class="preset-row" id="preset-buttons"></div>
   </div>
@@ -203,38 +208,44 @@
 
 <script>
 const DEFAULT_VIDEOS = [
-  { id: 1, category: "PT", title: "PT - Ankle Pumps", url: "https://www.youtube.com/watch?v=K51748A5K-w" },
-  { id: 2, category: "PT", title: "PT - Heel Slides", url: "https://www.youtube.com/watch?v=A9Y7D15A1wM" },
-  { id: 3, category: "PT", title: "PT - Leg Kicks", url: "https://www.youtube.com/watch?v=iteGhjOc3ZQ" },
-  { id: 4, category: "PT", title: "PT - Bridging", url: "https://www.youtube.com/watch?v=wPM8icPu6H8" },
-  { id: 5, category: "PT", title: "PT - Seated Marching", url: "https://www.youtube.com/watch?v=vA-rO9E-j3Q" },
-  { id: 6, category: "PT", title: "PT - Quad Set", url: "https://www.youtube.com/watch?v=k5K313X_y8I" },
-  { id: 7, category: "PT", title: "PT - Side Lying Hip Abduction", url: "https://www.youtube.com/watch?v=jvl9-e157gY" },
-  { id: 8, category: "PT", title: "PT - Sciatic Nerve Glides", url: "https://www.youtube.com/watch?v=eIH7URpwrIQ" },
-  { id: 9, category: "OT", title: "OT - Tendon Glides", url: "https://www.youtube.com/watch?v=E7e_fW38T60" },
-  { id: 10, category: "OT", title: "OT - Finger Opposition", url: "https://www.youtube.com/watch?v=y2A49A83i0A" },
-  { id: 11, category: "OT", title: "OT - Shoulder Range of Motion", url: "https://www.youtube.com/watch?v=T7s4n_6kZ_Y" },
-  { id: 12, category: "OT", title: "OT - Adaptive Dressing", url: "https://www.youtube.com/watch?v=m29W_L5518M" },
-  { id: 13, category: "SLP", title: "SLP - Effortful Swallow", url: "https://www.youtube.com/watch?v=0S97N0B4vY8" },
-  { id: 14, category: "SLP", title: "SLP - Mendelsohn Maneuver", url: "https://www.youtube.com/watch?v=xP7c_cW9kR4" },
-  { id: 15, category: "SLP", title: "SLP - Shaker Exercise", url: "https://www.youtube.com/watch?v=X8P5T4x2L6k" },
-  { id: 16, category: "SLP", title: "SLP - Lip and Tongue Exercises", url: "https://www.youtube.com/watch?v=zL9Q2V8W1nM" },
-  { id: 17, category: "SLP", title: "SLP - Communication Board", url: "REPLACE_WITH_COMMUNICATION_BOARD_URL" }
+  { id: "K51748A5K-w", category: "PT", title: "PT - Ankle Pumps", url: "https://www.youtube.com/watch?v=K51748A5K-w" },
+  { id: "A9Y7D15A1wM", category: "PT", title: "PT - Heel Slides", url: "https://www.youtube.com/watch?v=A9Y7D15A1wM" },
+  { id: "iteGhjOc3ZQ", category: "PT", title: "PT - Leg Kicks", url: "https://www.youtube.com/watch?v=iteGhjOc3ZQ" },
+  { id: "wPM8icPu6H8", category: "PT", title: "PT - Bridging", url: "https://www.youtube.com/watch?v=wPM8icPu6H8" },
+  { id: "vA-rO9E-j3Q", category: "PT", title: "PT - Seated Marching", url: "https://www.youtube.com/watch?v=vA-rO9E-j3Q" },
+  { id: "k5K313X_y8I", category: "PT", title: "PT - Quad Set", url: "https://www.youtube.com/watch?v=k5K313X_y8I" },
+  { id: "jvl9-e157gY", category: "PT", title: "PT - Side Lying Hip Abduction", url: "https://www.youtube.com/watch?v=jvl9-e157gY" },
+  { id: "eIH7URpwrIQ", category: "PT", title: "PT - Sciatic Nerve Glides", url: "https://www.youtube.com/watch?v=eIH7URpwrIQ" },
+  { id: "E7e_fW38T60", category: "OT", title: "OT - Tendon Glides", url: "https://www.youtube.com/watch?v=E7e_fW38T60" },
+  { id: "y2A49A83i0A", category: "OT", title: "OT - Finger Opposition", url: "https://www.youtube.com/watch?v=y2A49A83i0A" },
+  { id: "T7s4n_6kZ_Y", category: "OT", title: "OT - Shoulder Range of Motion", url: "https://www.youtube.com/watch?v=T7s4n_6kZ_Y" },
+  { id: "m29W_L5518M", category: "OT", title: "OT - Adaptive Dressing", url: "https://www.youtube.com/watch?v=m29W_L5518M" },
+  { id: "0S97N0B4vY8", category: "SLP", title: "SLP - Effortful Swallow", url: "https://www.youtube.com/watch?v=0S97N0B4vY8" },
+  { id: "xP7c_cW9kR4", category: "SLP", title: "SLP - Mendelsohn Maneuver", url: "https://www.youtube.com/watch?v=xP7c_cW9kR4" },
+  { id: "X8P5T4x2L6k", category: "SLP", title: "SLP - Shaker Exercise", url: "https://www.youtube.com/watch?v=X8P5T4x2L6k" },
+  { id: "zL9Q2V8W1nM", category: "SLP", title: "SLP - Lip and Tongue Exercises", url: "https://www.youtube.com/watch?v=zL9Q2V8W1nM" },
+  { id: "comm-board",  category: "SLP", title: "SLP - Communication Board", url: "REPLACE_WITH_COMMUNICATION_BOARD_URL" }
 ];
 
 const CLINICAL_PRESETS = [
-  { name: "Lower Extremity / Post-Op Basics", ids: [1, 2, 3, 4, 6] },
-  { name: "Seated Mobility & Endurance", ids: [1, 5, 11] },
-  { name: "Upper Extremity & ADL Bundle", ids: [9, 10, 11, 12] },
-  { name: "Dysphagia & Oral Motor Bundle", ids: [13, 14, 15, 16] }
+  { name: "Lower Extremity / Post-Op Basics", ids: ["K51748A5K-w", "A9Y7D15A1wM", "iteGhjOc3ZQ", "wPM8icPu6H8", "k5K313X_y8I"] },
+  { name: "Seated Mobility & Endurance", ids: ["K51748A5K-w", "vA-rO9E-j3Q", "T7s4n_6kZ_Y"] },
+  { name: "Upper Extremity & ADL Bundle", ids: ["E7e_fW38T60", "y2A49A83i0A", "T7s4n_6kZ_Y", "m29W_L5518M"] },
+  { name: "Dysphagia & Oral Motor Bundle", ids: ["0S97N0B4vY8", "xP7c_cW9kR4", "X8P5T4x2L6k", "zL9Q2V8W1nM"] }
 ];
 
 const STORAGE_KEY = "reach_custom_videos_v1";
 let allVideos = [];
-let selectedOrder = []; // Array of IDs preserving exact user/PDF order
+let selectedOrder = [];
 let collapsedCategories = new Set();
 let showSelectedOnly = false;
 let dragSourceIndex = null;
+
+function setSyncBadge(text, mode) {
+  const badge = document.getElementById("sync-status");
+  badge.textContent = text;
+  badge.className = "sync-pill" + (mode ? ` ${mode}` : "");
+}
 
 function isValidUrl(url) {
   if (!url || typeof url !== "string") return false;
@@ -267,40 +278,72 @@ function saveCustomVideos() {
   }
 }
 
-function init() {
+async function loadCatalogVideos() {
   const savedCustoms = loadSavedCustomVideos();
-  allVideos = [...DEFAULT_VIDEOS, ...savedCustoms];
+  try {
+    const res = await fetch(`./videos.json?t=${Date.now()}`, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const payload = await res.json();
+    const list = Array.isArray(payload) ? payload : payload.videos;
+    if (!Array.isArray(list) || list.length === 0) {
+      throw new Error("videos.json has no entries yet");
+    }
+    allVideos = [...list, ...savedCustoms];
+    const updatedLabel = payload.updated_at ? ` • synced ${payload.updated_at}` : "";
+    setSyncBadge(`Playlist Catalog Loaded (${list.length} videos${updatedLabel})`, "live");
+  } catch (err) {
+    console.warn("Using DEFAULT_VIDEOS fallback:", err);
+    allVideos = [...DEFAULT_VIDEOS, ...savedCustoms];
+    setSyncBadge("Using built-in catalog (run GitHub playlist sync to populate videos.json)", "fallback");
+  }
+}
 
+function applyShareParamsFromUrl() {
   const params = new URLSearchParams(window.location.search);
   const preset = params.get("ids");
-  if (preset) {
-    preset.split(",").forEach(raw => {
-      const num = Number(raw.trim());
-      if (!Number.isNaN(num) && allVideos.some(v => v.id === num) && !selectedOrder.includes(num)) {
-        selectedOrder.push(num);
-      }
-    });
-  }
+  if (!preset) return;
 
+  preset.split(",").forEach(raw => {
+    const token = raw.trim();
+    if (!token) return;
+    const match = allVideos.find(v => String(v.id) === token);
+    if (match && !selectedOrder.includes(match.id)) {
+      selectedOrder.push(match.id);
+    }
+  });
+}
+
+async function init() {
+  await loadCatalogVideos();
+  applyShareParamsFromUrl();
   renderPresets();
   renderAll();
 }
 
 function renderPresets() {
   const container = document.getElementById("preset-buttons");
+  const panel = document.getElementById("preset-panel");
   container.innerHTML = "";
+
+  let renderedCount = 0;
   CLINICAL_PRESETS.forEach(p => {
+    const validIds = p.ids.filter(id => allVideos.some(v => v.id === id));
+    if (validIds.length === 0) return;
+
+    renderedCount++;
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "preset-btn";
     btn.textContent = p.name;
     btn.onclick = () => {
-      selectedOrder = [...p.ids.filter(id => allVideos.some(v => v.id === id))];
+      selectedOrder = [...validIds];
       showStatus(`Applied preset: ${p.name}`);
       renderAll();
     };
     container.appendChild(btn);
   });
+
+  panel.style.display = renderedCount > 0 ? "block" : "none";
 }
 
 function showStatus(msg) {
@@ -484,6 +527,10 @@ function renderCatalog() {
     const h2 = document.createElement("h2");
     h2.textContent = category;
 
+    const countSpan = document.createElement("span");
+    countSpan.className = "cat-count";
+    countSpan.textContent = `(${vids.length})`;
+
     const allChecked = vids.every(v => selectedOrder.includes(v.id));
     const catBtn = document.createElement("button");
     catBtn.type = "button";
@@ -493,6 +540,7 @@ function renderCatalog() {
 
     headerBar.appendChild(arrow);
     headerBar.appendChild(h2);
+    headerBar.appendChild(countSpan);
     headerBar.appendChild(catBtn);
     section.appendChild(headerBar);
 
@@ -548,7 +596,7 @@ function renderCatalog() {
         del.title = "Delete saved custom video";
         del.onclick = () => {
           selectedOrder = selectedOrder.filter(item => item !== v.id);
-          allVideos = allVideos.filter(item => item.id !== v.id);
+          allVideos = allVideos.filter(item => item !== v.id);
           saveCustomVideos();
           renderAll();
         };
@@ -604,13 +652,13 @@ function addCustomVideo() {
 }
 
 function copyShareLink() {
-  const standardIds = selectedOrder.filter(id => typeof id === "number");
-  if (standardIds.length === 0) {
-    alert("Select at least one standard video from the list to copy a shareable link.");
+  const shareableIds = selectedOrder.filter(id => !String(id).startsWith("custom-"));
+  if (shareableIds.length === 0) {
+    alert("Select at least one playlist/catalog video to copy a shareable link.");
     return;
   }
   const url = new URL(window.location.href);
-  url.searchParams.set("ids", standardIds.join(","));
+  url.searchParams.set("ids", shareableIds.join(","));
   navigator.clipboard.writeText(url.toString()).then(() => {
     showStatus("Link copied to clipboard!");
   });
@@ -653,11 +701,7 @@ async function generatePDF() {
   const invalidItems = selected.filter(v => !isValidUrl(v.url));
   if (invalidItems.length > 0) {
     const names = invalidItems.map(v => v.title).join(", ");
-    const proceed = confirm(`Warning: The following selected item(s) have a placeholder or invalid URL and will not open a valid video when scanned:
-
-${names}
-
-Generate PDF anyway?`);
+    const proceed = confirm(`Warning: The following selected item(s) have a placeholder or invalid URL and will not open a valid video when scanned:\n\n${names}\n\nGenerate PDF anyway?`);
     if (!proceed) return;
   }
 
