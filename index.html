@@ -64,7 +64,7 @@
     display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   }
   .panel-header-actions {
-    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
   }
 
   .preset-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -87,7 +87,7 @@
   .preset-del:hover { background: #fee2e2; }
   .save-preset-btn {
     background: #fff; color: #17365d; border: 1px dashed #17365d;
-    padding: 6px 11px; font-size: 12px; border-radius: 6px;
+    padding: 4px 10px; font-size: 12px; border-radius: 5px;
   }
   .save-preset-btn:hover:not(:disabled) { background: #eef3f9; }
 
@@ -260,10 +260,7 @@
 
   <!-- Quick Clinical Presets / Bundles + Saved Therapist Presets -->
   <div class="panel" id="preset-panel">
-    <h3>
-      <span>Quick Clinical Presets / Bundles</span>
-      <button type="button" id="save-preset-btn" class="save-preset-btn" onclick="saveCurrentAsPreset()" disabled>+ Save Current Selection as Preset</button>
-    </h3>
+    <h3>Quick Clinical Presets / Bundles</h3>
     <div class="preset-row" id="preset-buttons"></div>
   </div>
 
@@ -293,12 +290,13 @@
     </div>
   </div>
 
-  <!-- Reorderable PDF Queue (Always Visible + Custom Title Override) -->
+  <!-- Reorderable PDF Queue (Always Visible + Save Preset + Custom Title Override) -->
   <div class="panel" id="order-panel">
     <h3>
       <span>PDF Card Order (Drag, reorder, or click ✎ to customize card label)</span>
       <span class="panel-header-actions">
         <span id="cards-per-page-label" style="font-size:12px;font-weight:normal;color:#555;">6 cards per page</span>
+        <button type="button" id="save-preset-btn" class="save-preset-btn" onclick="saveCurrentAsPreset()" disabled>+ Save Current Selection as Preset</button>
         <button type="button" id="order-clear-btn" class="mini-btn danger" onclick="clearAll()" disabled>Clear All</button>
       </span>
     </h3>
@@ -363,7 +361,8 @@ const SAVED_PRESETS_KEY = "reach_saved_presets_v1";
 
 let allVideos = [];
 let selectedOrder = [];
-let titleOverrides = {}; // { [videoId]: "Custom printed label" }
+let titleOverrides = {};
+let activePresetName = ""; // Tracks active preset/bundle name for Smart PDF Filename
 let editingOrderId = null;
 let collapsedCategories = new Set();
 let showSelectedOnly = false;
@@ -447,16 +446,29 @@ function getShortDisplayUrl(url) {
   }
 }
 
-/* Builds a clean filename from Handout Title / Patient Name if provided */
-function buildPdfFilename(headerText) {
-  if (!headerText) return "REACH_Video_QR_Codes.pdf";
-  const slug = headerText
+function sanitizeSlug(str) {
+  return (str || "")
     .replace(/[^a-zA-Z0-9\s-_]/g, "")
     .trim()
     .replace(/\s+/g, "_")
-    .slice(0, 50);
-  if (!slug) return "REACH_Video_QR_Codes.pdf";
-  return slug.toUpperCase().startsWith("REACH") ? `${slug}.pdf` : `REACH_${slug}.pdf`;
+    .replace(/_+/g, "_");
+}
+
+/* Builds a clean filename incorporating the active Quick Clinical Preset and/or Handout Title */
+function buildPdfFilename(headerText, presetName) {
+  const parts = [];
+  const presetSlug = sanitizeSlug(presetName);
+  const headerSlug = sanitizeSlug(headerText);
+
+  if (presetSlug) parts.push(presetSlug);
+  if (headerSlug && headerSlug.toLowerCase() !== presetSlug.toLowerCase()) {
+    parts.push(headerSlug);
+  }
+
+  if (parts.length === 0) return "REACH_Video_QR_Codes.pdf";
+
+  const combined = parts.join("_").slice(0, 65);
+  return combined.toUpperCase().startsWith("REACH") ? `${combined}.pdf` : `REACH_${combined}.pdf`;
 }
 
 function loadSavedCustomVideos() {
@@ -508,16 +520,18 @@ function saveCurrentAsPreset() {
   const name = prompt("Enter a name for this saved handout preset (e.g., My TKA Day-1 Packet):");
   if (!name || !name.trim()) return;
 
+  const trimmed = name.trim();
   const presets = loadSavedUserPresets();
   presets.push({
     id: "preset-" + Date.now(),
-    name: name.trim(),
+    name: trimmed,
     ids: [...selectedOrder],
     overrides: { ...titleOverrides }
   });
   persistUserPresets(presets);
+  activePresetName = trimmed;
   renderPresets();
-  showStatus(`Saved preset "${name.trim()}"!`);
+  showStatus(`Saved preset "${trimmed}"!`);
 }
 
 function deleteUserPreset(presetId) {
@@ -532,6 +546,7 @@ function deleteCustomVideo(targetId) {
   selectedOrder = selectedOrder.filter(item => String(item) !== idStr);
   delete titleOverrides[idStr];
   allVideos = allVideos.filter(item => String(item.id) !== idStr);
+  activePresetName = "";
   saveCustomVideos();
   showStatus("Custom video deleted.");
   renderAll();
@@ -635,6 +650,7 @@ function renderPresets() {
         () => {
           selectedOrder = [...validIds];
           titleOverrides = up.overrides ? { ...up.overrides } : {};
+          activePresetName = up.name;
           editingOrderId = null;
           showStatus(`Loaded saved preset: ${up.name}`);
           renderAll();
@@ -652,6 +668,7 @@ function renderPresets() {
     container.appendChild(
       createPresetChip(`${p.name} (${matchedIds.length})`, () => {
         selectedOrder = [...matchedIds];
+        activePresetName = p.name;
         editingOrderId = null;
         showStatus(`Applied preset: ${p.name}`);
         renderAll();
@@ -670,11 +687,13 @@ function renderPresets() {
   });
 
   playlistCategories.forEach(({ label, ids }) => {
+    const bundleName = `${label} Complete Bundle`;
     container.appendChild(
-      createPresetChip(`${label} Complete Bundle (${ids.length})`, () => {
+      createPresetChip(`${bundleName} (${ids.length})`, () => {
         selectedOrder = [...ids];
+        activePresetName = bundleName;
         editingOrderId = null;
-        showStatus(`Applied preset: ${label} Complete Bundle`);
+        showStatus(`Applied preset: ${bundleName}`);
         renderAll();
       })
     );
@@ -723,10 +742,12 @@ function toggleCategorySelect(category, e) {
   if (allChecked) {
     const catIds = new Set(catVideos.map(v => v.id));
     selectedOrder = selectedOrder.filter(id => !catIds.has(id));
+    activePresetName = "";
   } else {
     catVideos.forEach(v => {
       if (!selectedOrder.includes(v.id)) selectedOrder.push(v.id);
     });
+    activePresetName = `${category} Bundle`;
   }
   renderAll();
 }
@@ -738,6 +759,7 @@ function toggleVideo(id, checked) {
     selectedOrder = selectedOrder.filter(item => String(item) !== String(id));
     if (String(editingOrderId) === String(id)) editingOrderId = null;
   }
+  activePresetName = "";
   renderAll();
 }
 
@@ -1112,12 +1134,14 @@ function selectAll() {
   allVideos.forEach(v => {
     if (!selectedOrder.includes(v.id)) selectedOrder.push(v.id);
   });
+  activePresetName = "All Videos";
   renderAll();
 }
 
 function clearAll() {
   selectedOrder = [];
   titleOverrides = {};
+  activePresetName = "";
   editingOrderId = null;
   renderAll();
 }
@@ -1140,6 +1164,7 @@ function addCustomVideo() {
   const newId = "custom-" + Date.now();
   allVideos.push({ id: newId, category: "Custom", title: title, url: url, isCustom: true });
   selectedOrder.push(newId);
+  activePresetName = "";
   saveCustomVideos();
 
   titleEl.value = "";
@@ -1229,13 +1254,14 @@ async function generatePDF(mode = "download") {
     const cw = (pw - 2 * mx) / cols;
     const ch = (ph - topMargin - bottomMargin) / rows;
 
-    // Larger QR code when using Large Print 2x2 mode
+    // Sized to leave clean clearance above the two-line footer and dashed cut-line border
     let qrSize;
     if (cardsPerPage === 4) {
-      qrSize = hasTopBanner ? 2.25 : 2.45;
+      qrSize = hasTopBanner ? 2.15 : 2.35;
     } else {
-      qrSize = hasTopBanner ? 1.50 : 1.66;
+      qrSize = hasTopBanner ? 1.42 : 1.58;
     }
+    if (showShortUrl) qrSize -= 0.06;
 
     function drawPageHeader(pageNum, totalPages) {
       if (!hasTopBanner) return;
@@ -1303,25 +1329,26 @@ async function generatePDF(mode = "download") {
         doc.text(line, x + cw / 2, firstLineY + lineIdx * lineSpacing, { align: "center" });
       });
 
-      // QR Code positioned cleanly between wrapped header and footer
+      // QR Code centered vertically in the safe zone between title and footer
       const qrDataUrl = await makeQrDataUrl(v.url);
       const qx = x + (cw - qrSize) / 2;
-      const verticalOffset = wrappedTitle.length > 1 ? 0.06 : 0.02;
-      const qy = cellTop + (ch - qrSize) / 2 + verticalOffset;
+      const titleBottomY = firstLineY + (wrappedTitle.length - 1) * lineSpacing + 0.08;
+      const footerTopY = cellTop + ch - (showShortUrl ? 0.42 : 0.28);
+      const qy = titleBottomY + Math.max(0.04, (footerTopY - titleBottomY - qrSize) / 2);
       doc.addImage(qrDataUrl, "PNG", qx, qy, qrSize, qrSize);
 
-      // Footer instruction + optional short URL
+      // Footer instruction + optional short URL safely inside the cut-line border (ch - 0.04)
       const shortUrl = showShortUrl ? getShortDisplayUrl(v.url) : "";
       doc.setFont("helvetica", "normal");
       doc.setFontSize(cardsPerPage === 4 ? 9 : 8);
       doc.setTextColor(80, 80, 80);
-      const scanLabelY = shortUrl ? (cellTop + ch - 0.25) : (cellTop + ch - 0.16);
+      const scanLabelY = shortUrl ? (cellTop + ch - 0.30) : (cellTop + ch - 0.18);
       doc.text("Scan to watch video", x + cw / 2, scanLabelY, { align: "center" });
 
       if (shortUrl) {
         doc.setFontSize(cardsPerPage === 4 ? 8 : 7.2);
         doc.setTextColor(115, 115, 115);
-        doc.text(shortUrl, x + cw / 2, cellTop + ch - 0.12, { align: "center" });
+        doc.text(shortUrl, x + cw / 2, cellTop + ch - 0.16, { align: "center" });
       }
     }
 
@@ -1330,7 +1357,7 @@ async function generatePDF(mode = "download") {
       const blobUrl = doc.output("bloburl");
       window.open(blobUrl, "_blank");
     } else {
-      doc.save(buildPdfFilename(headerText));
+      doc.save(buildPdfFilename(headerText, activePresetName));
     }
   } finally {
     dlBtn.disabled = false;
