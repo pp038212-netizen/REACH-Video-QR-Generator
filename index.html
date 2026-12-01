@@ -198,7 +198,7 @@
     </div>
   </div>
 
-  <!-- Quick Clinical Presets / Bundles (Always Visible) -->
+  <!-- Quick Clinical Presets / Bundles -->
   <div class="panel" id="preset-panel">
     <h3>Quick Clinical Presets / Bundles</h3>
     <div class="preset-row" id="preset-buttons"></div>
@@ -263,13 +263,13 @@ const DEFAULT_VIDEOS = [
   { id: "comm-board",  category: "SLP", title: "SLP - Communication Board", url: "REPLACE_WITH_COMMUNICATION_BOARD_URL" }
 ];
 
-// Core discipline presets (case-insensitive matching on category or title prefix)
+// Matches whole words/tags anywhere in the title or category (e.g. "PT", "(PT)", "PT -", "Physical Therapy")
 const CLINICAL_PRESETS = [
-  { name: "PT Complete Bundle", tokens: ["pt", "physical therapy"] },
-  { name: "OT Complete Bundle", tokens: ["ot", "occupational therapy"] },
-  { name: "SLP Complete Bundle", tokens: ["slp", "speech"] },
-  { name: "PT + OT Mobility & ADL", tokens: ["pt", "physical therapy", "ot", "occupational therapy"] },
-  { name: "All Disciplines (PT / OT / SLP)", tokens: ["pt", "physical therapy", "ot", "occupational therapy", "slp", "speech"] }
+  { name: "PT Complete Bundle", regex: /\b(PT|Physical Therapy)\b/i },
+  { name: "OT Complete Bundle", regex: /\b(OT|Occupational Therapy)\b/i },
+  { name: "SLP Complete Bundle", regex: /\b(SLP|Speech(?:-Language)?(?: Pathology| Therapy)?)\b/i },
+  { name: "PT + OT Mobility & ADL", regex: /\b(PT|Physical Therapy|OT|Occupational Therapy)\b/i },
+  { name: "All Disciplines (PT / OT / SLP)", regex: /\b(PT|Physical Therapy|OT|Occupational Therapy|SLP|Speech)\b/i }
 ];
 
 const STORAGE_KEY = "reach_custom_videos_v1";
@@ -375,13 +375,9 @@ async function init() {
 
 function resolvePresetIds(preset) {
   const standardVideos = allVideos.filter(v => !v.isCustom);
-  if (Array.isArray(preset.tokens) && preset.tokens.length > 0) {
+  if (preset.regex instanceof RegExp) {
     return standardVideos
-      .filter(v => {
-        const cat = (v.category || "").trim().toLowerCase();
-        const title = (v.title || "").trim().toLowerCase();
-        return preset.tokens.some(tok => cat === tok || title.startsWith(`${tok} -`) || title.startsWith(`${tok}:`));
-      })
+      .filter(v => preset.regex.test(`${v.title || ""} ${v.category || ""}`))
       .map(v => v.id);
   }
   if (Array.isArray(preset.ids)) {
@@ -396,20 +392,15 @@ function renderPresets() {
   panel.style.display = "block";
   container.innerHTML = "";
 
-  const coveredCategories = new Set();
-
+  // 1. Render discipline presets (PT, OT, SLP, etc.) that match >= 1 video
   CLINICAL_PRESETS.forEach(p => {
     const matchedIds = resolvePresetIds(p);
-    matchedIds.forEach(id => {
-      const vid = allVideos.find(v => String(v.id) === String(id));
-      if (vid && vid.category) coveredCategories.add(vid.category.trim().toLowerCase());
-    });
+    if (matchedIds.length === 0) return;
 
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "preset-btn";
     btn.textContent = `${p.name} (${matchedIds.length})`;
-    btn.disabled = matchedIds.length === 0;
     btn.onclick = () => {
       selectedOrder = [...matchedIds];
       showStatus(`Applied preset: ${p.name}`);
@@ -418,17 +409,18 @@ function renderPresets() {
     container.appendChild(btn);
   });
 
-  // Automatically create preset buttons for any additional categories in videos.json
-  const extraCategories = new Map();
+  // 2. Also add playlist-level bundle buttons (e.g., REACH Recovery, REACH)
+  const playlistCategories = new Map();
   allVideos.filter(v => !v.isCustom && v.category).forEach(v => {
-    const key = v.category.trim().toLowerCase();
-    if (!coveredCategories.has(key)) {
-      if (!extraCategories.has(key)) extraCategories.set(key, { label: v.category.trim(), ids: [] });
-      extraCategories.get(key).ids.push(v.id);
-    }
+    const label = v.category.trim();
+    const key = label.toLowerCase();
+    // Skip creating redundant playlist buttons if category is literally just "pt", "ot", or "slp"
+    if (["pt", "ot", "slp"].includes(key)) return;
+    if (!playlistCategories.has(key)) playlistCategories.set(key, { label, ids: [] });
+    playlistCategories.get(key).ids.push(v.id);
   });
 
-  extraCategories.forEach(({ label, ids }) => {
+  playlistCategories.forEach(({ label, ids }) => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "preset-btn";
