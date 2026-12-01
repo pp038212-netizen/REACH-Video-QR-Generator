@@ -165,28 +165,7 @@
     font-size: 13px; font-weight: 600; color: #17365d; background: #f8fafc;
   }
 
-  /* Batch Rx Bar inside PDF Card Order Panel */
-  .batch-rx-bar {
-    display: flex; flex-direction: column; gap: 8px;
-    background: #f0f7ff; border: 1px solid #bfdbfe; border-radius: 8px;
-    padding: 10px 12px; margin-bottom: 12px;
-  }
-  .batch-rx-top {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-  }
-  .batch-rx-label {
-    font-size: 12.5px; font-weight: bold; color: #17365d; white-space: nowrap;
-  }
-  .batch-rx-input {
-    flex: 1; min-width: 200px; padding: 6px 10px; border: 1px solid #93c5fd;
-    border-radius: 6px; font-size: 13px; background: #fff;
-  }
-  .batch-apply-btn {
-    background: #17365d; color: #fff; padding: 6px 12px; font-size: 12px; border-radius: 6px;
-  }
-  .batch-apply-btn:hover:not(:disabled) { background: #1f487a; }
-
-  /* Reorderable PDF Queue + Independent Reps / Sets / Freq Slot Groups */
+  /* Reorderable PDF Queue + Same-Line Rx Box & Clickable Options */
   .order-list { display: flex; flex-direction: column; gap: 8px; }
   .order-empty {
     font-size: 13px; color: #64748b; padding: 10px 12px;
@@ -223,33 +202,37 @@
   .mini-btn.danger { background: #fee2e2; color: #b91c1c; }
   .mini-btn.danger:hover:not(:disabled) { background: #fecaca; }
 
-  /* Per-Card Prescription Input & Separate Reps/Sets/Frequency Chips */
+  /* Same-Line Rx Box + Reps / Sets / Frequency Option Groups */
   .rx-area {
     padding-left: 32px;
     display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .rx-input-row {
-    display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
   }
+  .rx-input-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: 1 1 210px;
+    min-width: 190px;
+  }
   .rx-tag-label {
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 700;
     color: #0f766e;
     background: #ccfbf1;
-    padding: 3px 7px;
+    padding: 3px 6px;
     border-radius: 5px;
     white-space: nowrap;
   }
   .rx-input {
     flex: 1;
-    padding: 5px 9px;
+    min-width: 120px;
+    padding: 4px 8px;
     border: 1px solid #cbd5e1;
     border-radius: 6px;
-    font-size: 12.5px;
+    font-size: 12px;
     color: #0f172a;
     background: #fff;
   }
@@ -264,7 +247,7 @@
     font-weight: 600;
   }
   .rx-clear-btn {
-    padding: 4px 7px;
+    padding: 3px 6px;
     font-size: 11px;
     background: #e2e8f0;
     color: #475569;
@@ -273,10 +256,10 @@
   .rx-clear-btn:hover { background: #cbd5e1; color: #0f172a; }
 
   .rx-slot-groups {
-    display: flex;
+    display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
   }
   .rx-slot-group {
     display: inline-flex;
@@ -285,17 +268,17 @@
     max-width: 100%;
     align-items: center;
     flex-wrap: wrap;
-    gap: 3px;
+    gap: 2px;
     background: #fff;
     border: 1px solid #e2e8f0;
     border-radius: 6px;
-    padding: 2px 5px;
+    padding: 2px 4px;
   }
   .rx-group-title {
-    font-size: 9.5px;
+    font-size: 9px;
     font-weight: 800;
     text-transform: uppercase;
-    letter-spacing: 0.25px;
+    letter-spacing: 0.2px;
     color: #64748b;
     padding: 0 2px;
     user-select: none;
@@ -304,8 +287,8 @@
     background: #fff;
     color: #17365d;
     border: 1px solid #cbd5e1;
-    padding: 2px 6px;
-    font-size: 10.5px;
+    padding: 2px 5.5px;
+    font-size: 10px;
     font-weight: 600;
     border-radius: 999px;
     white-space: nowrap;
@@ -329,8 +312,8 @@
     background: #f1f5f9;
     color: #17365d;
     border: 1px solid #cbd5e1;
-    padding: 2px 5px;
-    font-size: 10px;
+    padding: 2px 4.5px;
+    font-size: 9.5px;
     font-weight: 800;
     border-radius: 4px;
     line-height: 1.1;
@@ -391,7 +374,7 @@
     word-break: break-word;
   }
   .preview-card-rx {
-    margin-top: 5px;
+    margin-top: 7px;
     background: #f0fdfa;
     border: 1px solid #99f6e4;
     color: #0f766e;
@@ -575,16 +558,6 @@
           </span>
         </h3>
 
-        <!-- Batch Dosing Bar -->
-        <div class="batch-rx-bar" id="batch-rx-bar">
-          <div class="batch-rx-top">
-            <span class="batch-rx-label">⚡ Batch Rx (Apply to all):</span>
-            <input id="batch-rx-input" class="batch-rx-input" placeholder="Default: As given in video (or select Reps / Sets / Freq below)">
-            <button type="button" id="batch-apply-btn" class="batch-apply-btn" onclick="applyBatchRxToAll()">Apply to All</button>
-          </div>
-          <div id="batch-slot-groups"></div>
-        </div>
-
         <div class="order-list" id="order-list">
           <div class="order-empty">No videos selected yet. Check boxes below or choose a preset above to build your PDF handout.</div>
         </div>
@@ -680,8 +653,8 @@ const SAVED_PRESETS_KEY = "reach_saved_presets_v1";
 let allVideos = [];
 let selectedOrder = [];
 let titleOverrides = {};
-let rxOverrides = {}; // { [videoId]: "" } -> empty string uses baseline reps & sets given in video
-let expandedGroups = {}; // Tracks expanded state per "batch:reps", "<id>:freq", etc.
+let rxOverrides = {}; // Defaults to "" ("As in video") for every video
+let expandedGroups = {};
 let activePresetName = "";
 let editingOrderId = null;
 let collapsedCategories = new Set();
@@ -955,7 +928,7 @@ function buildSlotGroupsElement(scopeKey, currentRxStr, onSelectOption, onToggle
   const wrapper = document.createElement("div");
   wrapper.className = "rx-slot-groups";
 
-  // Quick "As in video" baseline reset pill
+  // Default "As in video" baseline pill
   const baseGroup = document.createElement("div");
   baseGroup.className = "rx-slot-group";
   const baseChip = document.createElement("button");
@@ -1027,42 +1000,9 @@ function buildSlotGroupsElement(scopeKey, currentRxStr, onSelectOption, onToggle
   return wrapper;
 }
 
-function renderBatchSlotGroups() {
-  const container = document.getElementById("batch-slot-groups");
-  const input = document.getElementById("batch-rx-input");
-  container.innerHTML = "";
-
-  const el = buildSlotGroupsElement(
-    "batch",
-    input.value,
-    (slot, val) => {
-      if (slot === "__BASELINE__") {
-        input.value = "";
-      } else {
-        input.value = applySlotOption(input.value, slot, val);
-      }
-      renderBatchSlotGroups();
-    },
-    () => renderBatchSlotGroups()
-  );
-  container.appendChild(el);
-}
-
-function applyBatchRxToAll() {
-  if (selectedOrder.length === 0) return;
-  const val = document.getElementById("batch-rx-input").value.trim();
-  selectedOrder.forEach(id => {
-    rxOverrides[String(id)] = val;
-  });
-  renderOrderList();
-  renderLiveCardPreview();
-  showStatus(val ? `Applied "${val}" to all ${selectedOrder.length} cards!` : `Reset all ${selectedOrder.length} cards to video baseline!`);
-}
-
 async function init() {
   await loadCatalogVideos();
   applyShareParamsFromUrl();
-  renderBatchSlotGroups();
   renderPresets();
   renderAll();
 }
@@ -1283,9 +1223,7 @@ function renderAll() {
   renderOrderList();
   renderLiveCardPreview();
   updateCountBadge();
-  const hasSelection = selectedOrder.length > 0;
-  document.getElementById("save-preset-btn").disabled = !hasSelection;
-  document.getElementById("batch-apply-btn").disabled = !hasSelection;
+  document.getElementById("save-preset-btn").disabled = selectedOrder.length === 0;
 }
 
 function updateCountBadge() {
@@ -1622,7 +1560,7 @@ function renderOrderList() {
     topRow.appendChild(controls);
     row.appendChild(topRow);
 
-    // Per-Card Prescription (Rx) Input + Separate Reps / Sets / Frequency Option Groups
+    // Same-line Rx Box + Separate Reps / Sets / Frequency Option Groups
     const rxArea = document.createElement("div");
     rxArea.className = "rx-area";
 
@@ -1637,7 +1575,7 @@ function renderOrderList() {
     rxInput.type = "text";
     rxInput.className = currentRx ? "rx-input has-value" : "rx-input";
     rxInput.value = currentRx;
-    rxInput.placeholder = "As given in video (or select Reps / Sets / Freq below)";
+    rxInput.placeholder = "As in video";
     rxInput.oninput = () => {
       rxOverrides[idStr] = rxInput.value;
       rxInput.className = rxInput.value.trim() ? "rx-input has-value" : "rx-input";
@@ -1962,13 +1900,22 @@ async function generatePDF(mode = "download") {
       const cellTop = topMargin + row * ch;
 
       if (drawCutLines) {
-        doc.setDrawColor(190, 196, 204);
-        doc.setLineDashPattern([0.06, 0.06], 0);
-        doc.rect(x + 0.04, cellTop + 0.04, cw - 0.08, ch - 0.08);
+        doc.setDrawColor(203, 213, 225);
+        doc.setLineWidth(0.014);
+        doc.setLineDashPattern([0.045, 0.045], 0);
+        const bx = x + 0.04;
+        const by = cellTop + 0.04;
+        const bw = cw - 0.08;
+        const bh = ch - 0.08;
+        if (typeof doc.roundedRect === "function") {
+          doc.roundedRect(bx, by, bw, bh, 0.06, 0.06, "S");
+        } else {
+          doc.rect(bx, by, bw, bh, "S");
+        }
         doc.setLineDashPattern([], 0);
+        doc.setLineWidth(0.01);
       }
 
-      // 1. 2-line wrapped centered card title
       const cleanTitle = getEffectivePdfTitle(v);
       const titleFontSize = cardsPerPage === 4 ? 12.5 : 10.5;
       doc.setFont("helvetica", "bold");
@@ -1984,20 +1931,19 @@ async function generatePDF(mode = "download") {
 
       let contentTopY = firstLineY + (wrappedTitle.length - 1) * lineSpacing + 0.08;
 
-      // 2. Optional Therapist Prescription (Rx) Callout Pill
       const rxText = getEffectiveRx(v);
       if (rxText) {
         const rxLabel = `Rx: ${rxText}`;
-        const rxFontSize = cardsPerPage === 4 ? 9.5 : 8.5;
+        const rxFontSize = cardsPerPage === 4 ? 9 : 8;
         doc.setFont("helvetica", "bold");
         doc.setFontSize(rxFontSize);
-        const maxRxWidth = cw - 0.36;
+        const maxRxWidth = cw - 0.44;
         const wrappedRx = doc.splitTextToSize(rxLabel, maxRxWidth).slice(0, 2);
-        const rxLineH = cardsPerPage === 4 ? 0.15 : 0.13;
-        const boxHeight = wrappedRx.length * rxLineH + 0.08;
-        const boxWidth = Math.min(cw - 0.28, Math.max(...wrappedRx.map(l => doc.getTextWidth(l))) + 0.22);
+        const rxLineH = cardsPerPage === 4 ? 0.13 : 0.115;
+        const boxHeight = wrappedRx.length * rxLineH + 0.055;
+        const boxWidth = Math.min(cw - 0.38, Math.max(...wrappedRx.map(l => doc.getTextWidth(l))) + 0.18);
         const boxX = x + (cw - boxWidth) / 2;
-        const boxY = contentTopY + 0.02;
+        const boxY = contentTopY + 0.065;
 
         doc.setFillColor(240, 253, 250);
         doc.setDrawColor(153, 246, 228);
@@ -2006,13 +1952,12 @@ async function generatePDF(mode = "download") {
 
         doc.setTextColor(15, 118, 110);
         wrappedRx.forEach((rLine, rIdx) => {
-          doc.text(rLine, x + cw / 2, boxY + 0.12 + rIdx * rxLineH, { align: "center" });
+          doc.text(rLine, x + cw / 2, boxY + 0.095 + rIdx * rxLineH, { align: "center" });
         });
 
         contentTopY = boxY + boxHeight + 0.05;
       }
 
-      // 3. Dynamically sized QR Code inside available vertical space
       const footerTopY = cellTop + ch - (showShortUrl ? 0.42 : 0.28);
       const availableForQr = Math.max(0.95, footerTopY - contentTopY - 0.06);
       const maxQrCap = cardsPerPage === 4 ? 2.25 : 1.52;
@@ -2023,7 +1968,6 @@ async function generatePDF(mode = "download") {
       const qy = contentTopY + Math.max(0.02, (footerTopY - contentTopY - qrSize) / 2);
       doc.addImage(qrDataUrl, "PNG", qx, qy, qrSize, qrSize);
 
-      // 4. Footer instruction + optional short URL safely inside cut-line border
       const shortUrl = showShortUrl ? getShortDisplayUrl(v.url) : "";
       doc.setFont("helvetica", "normal");
       doc.setFontSize(cardsPerPage === 4 ? 9 : 8);
@@ -2054,7 +1998,6 @@ async function generatePDF(mode = "download") {
 }
 
 document.getElementById("search").addEventListener("input", renderAll);
-document.getElementById("batch-rx-input").addEventListener("input", renderBatchSlotGroups);
 init();
 </script>
 </body>
