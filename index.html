@@ -202,7 +202,7 @@
   .mini-btn.danger { background: #fee2e2; color: #b91c1c; }
   .mini-btn.danger:hover:not(:disabled) { background: #fecaca; }
 
-  /* Same-Line Rx Box + Reps / Sets / Frequency Option Groups */
+  /* Same-line Rx Box + Reps / Sets / Frequency Option Groups */
   .rx-area {
     padding-left: 32px;
     display: flex;
@@ -258,7 +258,7 @@
   .rx-slot-groups {
     display: inline-flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-start;
     gap: 4px;
   }
   .rx-slot-group {
@@ -273,6 +273,17 @@
     border: 1px solid #e2e8f0;
     border-radius: 6px;
     padding: 2px 4px;
+  }
+  .rx-extra-line {
+    flex-basis: 100%;
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    margin-top: 2px;
+    padding-top: 3px;
+    border-top: 1px dashed #e2e8f0;
   }
   .rx-group-title {
     font-size: 9px;
@@ -366,7 +377,7 @@
   .preview-card.no-border { border-color: transparent; background: #f8fafc; }
   .preview-card.large-card { min-height: 235px; }
   .preview-card-title {
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 700;
     color: #111827;
     line-height: 1.25;
@@ -378,15 +389,15 @@
     background: #f0fdfa;
     border: 1px solid #99f6e4;
     color: #0f766e;
-    font-size: 10px;
+    font-size: 10.5px;
     font-weight: 700;
     padding: 2px 6px;
     border-radius: 4px;
     max-width: 96%;
   }
   .preview-qr-box {
-    width: 82px;
-    height: 82px;
+    width: 80px;
+    height: 80px;
     margin: 7px auto;
     border: 2px solid #1e293b;
     display: grid;
@@ -396,19 +407,19 @@
     background: #fff;
   }
   .preview-card.large-card .preview-qr-box {
-    width: 105px;
-    height: 105px;
+    width: 102px;
+    height: 102px;
   }
   .preview-qr-box span { background: #1e293b; display: block; }
   .preview-qr-box span:nth-child(even) { background: transparent; }
   .preview-qr-box span:nth-child(3n) { background: #1e293b; }
   .preview-card-footer {
-    font-size: 9px;
+    font-size: 9.5px;
     color: #475569;
     line-height: 1.25;
   }
   .preview-card-url {
-    font-size: 8px;
+    font-size: 8.5px;
     color: #64748b;
   }
 
@@ -605,6 +616,9 @@
 <div id="qr-staging"></div>
 
 <script>
+const DEFAULT_GENERAL_INSTRUCTIONS =
+  "Scan the QR code with your phone or tablet camera to watch the video. Stop and contact your therapist if you have sharp pain, dizziness, or shortness of breath.";
+
 const DEFAULT_VIDEOS = [
   { id: "K51748A5K-w", category: "PT", title: "PT - Ankle Pumps", url: "https://www.youtube.com/watch?v=K51748A5K-w" },
   { id: "A9Y7D15A1wM", category: "PT", title: "PT - Heel Slides", url: "https://www.youtube.com/watch?v=A9Y7D15A1wM" },
@@ -653,7 +667,7 @@ const SAVED_PRESETS_KEY = "reach_saved_presets_v1";
 let allVideos = [];
 let selectedOrder = [];
 let titleOverrides = {};
-let rxOverrides = {}; // Defaults to "" ("As in video") for every video
+let rxOverrides = {};
 let expandedGroups = {};
 let activePresetName = "";
 let editingOrderId = null;
@@ -758,6 +772,11 @@ function getEffectivePdfTitle(video) {
 function getEffectiveRx(video) {
   const key = String(video.id);
   return (rxOverrides[key] || "").trim();
+}
+
+function getDisplayRxLabel(video) {
+  const rx = getEffectiveRx(video);
+  return rx ? `Rx: ${rx}` : "Rx: as in video";
 }
 
 function getShortDisplayUrl(url) {
@@ -922,13 +941,12 @@ function applyShareParamsFromUrl() {
   });
 }
 
-/* Builds the 3 independent slot groups (Reps, Sets, Freq) with a max of 3 visible choices + corner expand arrow */
+/* Builds the 3 independent slot groups (Reps, Sets, Freq); expanded options render on a new line */
 function buildSlotGroupsElement(scopeKey, currentRxStr, onSelectOption, onToggleExpand) {
   const parsed = parseRxParts(currentRxStr);
   const wrapper = document.createElement("div");
   wrapper.className = "rx-slot-groups";
 
-  // Default "As in video" baseline pill
   const baseGroup = document.createElement("div");
   baseGroup.className = "rx-slot-group";
   const baseChip = document.createElement("button");
@@ -961,37 +979,53 @@ function buildSlotGroupsElement(scopeKey, currentRxStr, onSelectOption, onToggle
     const isExpanded = Boolean(expandedGroups[expandKey]);
     const hasExtra = allOptions.length > MAX_VISIBLE_PILLS;
 
-    let visibleOptions = allOptions;
-    if (!isExpanded && hasExtra) {
-      visibleOptions = allOptions.slice(0, MAX_VISIBLE_PILLS);
-      const activeOpt = allOptions.find(opt => parsed[key].toLowerCase() === opt.toLowerCase());
-      if (activeOpt && !visibleOptions.includes(activeOpt)) {
-        visibleOptions = [...allOptions.slice(0, MAX_VISIBLE_PILLS - 1), activeOpt];
+    let firstLineOptions = allOptions;
+    let extraLineOptions = [];
+
+    if (hasExtra) {
+      if (isExpanded) {
+        firstLineOptions = allOptions.slice(0, MAX_VISIBLE_PILLS);
+        extraLineOptions = allOptions.slice(MAX_VISIBLE_PILLS);
+      } else {
+        firstLineOptions = allOptions.slice(0, MAX_VISIBLE_PILLS);
+        const activeOpt = allOptions.find(opt => parsed[key].toLowerCase() === opt.toLowerCase());
+        if (activeOpt && !firstLineOptions.includes(activeOpt)) {
+          firstLineOptions = [...allOptions.slice(0, MAX_VISIBLE_PILLS - 1), activeOpt];
+        }
       }
     }
 
-    visibleOptions.forEach(opt => {
+    function makeChip(opt) {
       const chip = document.createElement("button");
       chip.type = "button";
       const isSelected = parsed[key].toLowerCase() === opt.toLowerCase();
       chip.className = isSelected ? "rx-chip active" : "rx-chip";
       chip.textContent = opt;
       chip.onclick = () => onSelectOption(key, opt);
-      group.appendChild(chip);
-    });
+      return chip;
+    }
+
+    firstLineOptions.forEach(opt => group.appendChild(makeChip(opt)));
 
     if (hasExtra) {
       const arrowBtn = document.createElement("button");
       arrowBtn.type = "button";
       arrowBtn.className = "rx-expand-btn";
       arrowBtn.textContent = isExpanded ? "◂" : "▸";
-      arrowBtn.title = isExpanded ? "Show fewer options" : `Show all ${allOptions.length} options`;
+      arrowBtn.title = isExpanded ? "Collapse extra options" : `Show ${allOptions.length - MAX_VISIBLE_PILLS} more options on next line`;
       arrowBtn.onclick = (e) => {
         e.stopPropagation();
         expandedGroups[expandKey] = !isExpanded;
         onToggleExpand();
       };
       group.appendChild(arrowBtn);
+    }
+
+    if (isExpanded && extraLineOptions.length > 0) {
+      const extraRow = document.createElement("div");
+      extraRow.className = "rx-extra-line";
+      extraLineOptions.forEach(opt => extraRow.appendChild(makeChip(opt)));
+      group.appendChild(extraRow);
     }
 
     wrapper.appendChild(group);
@@ -1001,6 +1035,10 @@ function buildSlotGroupsElement(scopeKey, currentRxStr, onSelectOption, onToggle
 }
 
 async function init() {
+  const notesInput = document.getElementById("handout-notes");
+  if (notesInput && !notesInput.value) {
+    notesInput.value = DEFAULT_GENERAL_INSTRUCTIONS;
+  }
   await loadCatalogVideos();
   applyShareParamsFromUrl();
   renderPresets();
@@ -1280,13 +1318,10 @@ function renderLiveCardPreview() {
     titleEl.textContent = getEffectivePdfTitle(v);
     topGroup.appendChild(titleEl);
 
-    const rxText = getEffectiveRx(v);
-    if (rxText) {
-      const rxBadge = document.createElement("div");
-      rxBadge.className = "preview-card-rx";
-      rxBadge.textContent = `Rx: ${rxText}`;
-      topGroup.appendChild(rxBadge);
-    }
+    const rxBadge = document.createElement("div");
+    rxBadge.className = "preview-card-rx";
+    rxBadge.textContent = getDisplayRxLabel(v);
+    topGroup.appendChild(rxBadge);
 
     card.appendChild(topGroup);
 
@@ -1560,7 +1595,6 @@ function renderOrderList() {
     topRow.appendChild(controls);
     row.appendChild(topRow);
 
-    // Same-line Rx Box + Separate Reps / Sets / Frequency Option Groups
     const rxArea = document.createElement("div");
     rxArea.className = "rx-area";
 
@@ -1575,7 +1609,7 @@ function renderOrderList() {
     rxInput.type = "text";
     rxInput.className = currentRx ? "rx-input has-value" : "rx-input";
     rxInput.value = currentRx;
-    rxInput.placeholder = "As in video";
+    rxInput.placeholder = "as in video";
     rxInput.oninput = () => {
       rxOverrides[idStr] = rxInput.value;
       rxInput.className = rxInput.value.trim() ? "rx-input has-value" : "rx-input";
@@ -1608,7 +1642,7 @@ function renderOrderList() {
       clearRxBtn.type = "button";
       clearRxBtn.className = "rx-clear-btn";
       clearRxBtn.textContent = "✕";
-      clearRxBtn.title = "Reset to baseline given in video";
+      clearRxBtn.title = "Reset to as in video";
       clearRxBtn.onclick = () => {
         rxOverrides[idStr] = "";
         renderOrderList();
@@ -1839,9 +1873,10 @@ async function generatePDF(mode = "download") {
     const doc = new jsPDF({ orientation: "portrait", unit: "in", format: "letter" });
     const pw = 8.5, ph = 11.0;
     const cardsPerPage = getCardsPerPage();
+    const isLargePrint = cardsPerPage === 4;
     const cols = 2;
-    const rows = cardsPerPage === 4 ? 2 : 3;
-    const mx = 0.55;
+    const rows = isLargePrint ? 2 : 3;
+    const mx = 0.48;
 
     const headerText = document.getElementById("handout-header").value.trim();
     const notesText = document.getElementById("handout-notes").value.trim();
@@ -1849,32 +1884,37 @@ async function generatePDF(mode = "download") {
     const showShortUrl = document.getElementById("show-short-url").checked;
 
     const hasTopBanner = Boolean(headerText || notesText);
-    const topMargin = hasTopBanner ? 1.15 : 0.55;
-    const bottomMargin = 0.50;
+    const topMargin = hasTopBanner ? 1.24 : 0.48;
+    const bottomMargin = 0.42;
     const cw = (pw - 2 * mx) / cols;
     const ch = (ph - topMargin - bottomMargin) / rows;
 
+    const titleFontSize = isLargePrint ? 18 : 14;
+    const rxFontSize = isLargePrint ? 15 : 12;
+    const scanFontSize = isLargePrint ? 14 : 12;
+    const urlFontSize = isLargePrint ? 14 : 12;
+
     function drawPageHeader(pageNum, totalPages) {
       if (!hasTopBanner) return;
-      let yCursor = 0.45;
+      let yCursor = 0.42;
       if (headerText) {
         doc.setFont("helvetica", "bold");
-        doc.setFontSize(14);
+        doc.setFontSize(isLargePrint ? 18 : 14);
         doc.setTextColor(23, 54, 93);
         doc.text(headerText, mx, yCursor);
-        yCursor += 0.22;
+        yCursor += 0.28;
       }
       if (notesText) {
         doc.setFont("helvetica", "normal");
-        doc.setFontSize(10);
-        doc.setTextColor(60, 60, 60);
-        const wrapped = doc.splitTextToSize(notesText, pw - 2 * mx);
+        doc.setFontSize(isLargePrint ? 14 : 12);
+        doc.setTextColor(50, 50, 50);
+        const wrapped = doc.splitTextToSize(notesText, pw - 2 * mx - 1.15);
         doc.text(wrapped[0], mx, yCursor);
       }
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(8);
-      doc.setTextColor(120, 120, 120);
-      doc.text(`Page ${pageNum} of ${totalPages}`, pw - mx, 0.45, { align: "right" });
+      doc.setFontSize(12);
+      doc.setTextColor(110, 110, 110);
+      doc.text(`Page ${pageNum} of ${totalPages}`, pw - mx, 0.42, { align: "right" });
 
       doc.setDrawColor(200, 208, 218);
       doc.setLineDashPattern([], 0);
@@ -1917,69 +1957,70 @@ async function generatePDF(mode = "download") {
       }
 
       const cleanTitle = getEffectivePdfTitle(v);
-      const titleFontSize = cardsPerPage === 4 ? 12.5 : 10.5;
       doc.setFont("helvetica", "bold");
       doc.setFontSize(titleFontSize);
-      doc.setTextColor(20, 20, 20);
-      const maxTitleWidth = cw - 0.32;
+      doc.setTextColor(17, 24, 39);
+      const maxTitleWidth = cw - 0.24;
       const wrappedTitle = doc.splitTextToSize(cleanTitle, maxTitleWidth).slice(0, 2);
-      const lineSpacing = cardsPerPage === 4 ? 0.19 : 0.16;
-      const firstLineY = cellTop + (cardsPerPage === 4 ? 0.28 : 0.23);
+      const lineSpacing = titleFontSize / 72 * 1.25;
+      const firstLineY = cellTop + 0.26;
       wrappedTitle.forEach((line, lineIdx) => {
         doc.text(line, x + cw / 2, firstLineY + lineIdx * lineSpacing, { align: "center" });
       });
 
-      let contentTopY = firstLineY + (wrappedTitle.length - 1) * lineSpacing + 0.08;
+      let contentTopY = firstLineY + (wrappedTitle.length - 1) * lineSpacing + 0.06;
 
-      const rxText = getEffectiveRx(v);
-      if (rxText) {
-        const rxLabel = `Rx: ${rxText}`;
-        const rxFontSize = cardsPerPage === 4 ? 9 : 8;
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(rxFontSize);
-        const maxRxWidth = cw - 0.44;
-        const wrappedRx = doc.splitTextToSize(rxLabel, maxRxWidth).slice(0, 2);
-        const rxLineH = cardsPerPage === 4 ? 0.13 : 0.115;
-        const boxHeight = wrappedRx.length * rxLineH + 0.055;
-        const boxWidth = Math.min(cw - 0.38, Math.max(...wrappedRx.map(l => doc.getTextWidth(l))) + 0.18);
-        const boxX = x + (cw - boxWidth) / 2;
-        const boxY = contentTopY + 0.065;
+      const rxLabel = getDisplayRxLabel(v);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(rxFontSize);
+      const maxRxWidth = cw - 0.28;
+      const wrappedRx = doc.splitTextToSize(rxLabel, maxRxWidth).slice(0, 2);
+      const rxLineH = rxFontSize / 72 * 1.25;
+      const boxHeight = wrappedRx.length * rxLineH + 0.08;
+      const boxWidth = Math.min(cw - 0.24, Math.max(...wrappedRx.map(l => doc.getTextWidth(l))) + 0.24);
+      const boxX = x + (cw - boxWidth) / 2;
+      const boxY = contentTopY + 0.07;
 
-        doc.setFillColor(240, 253, 250);
-        doc.setDrawColor(153, 246, 228);
-        doc.setLineDashPattern([], 0);
-        doc.roundedRect(boxX, boxY, boxWidth, boxHeight, 0.04, 0.04, "FD");
+      doc.setFillColor(240, 253, 250);
+      doc.setDrawColor(153, 246, 228);
+      doc.setLineDashPattern([], 0);
+      doc.roundedRect(boxX, boxY, boxWidth, boxHeight, 0.04, 0.04, "FD");
 
-        doc.setTextColor(15, 118, 110);
-        wrappedRx.forEach((rLine, rIdx) => {
-          doc.text(rLine, x + cw / 2, boxY + 0.095 + rIdx * rxLineH, { align: "center" });
-        });
+      doc.setTextColor(15, 118, 110);
+      wrappedRx.forEach((rLine, rIdx) => {
+        doc.text(rLine, x + cw / 2, boxY + (rxFontSize / 72 * 0.92) + rIdx * rxLineH, { align: "center" });
+      });
 
-        contentTopY = boxY + boxHeight + 0.05;
+      contentTopY = boxY + boxHeight + 0.05;
+
+      const shortUrl = showShortUrl ? getShortDisplayUrl(v.url) : "";
+      const urlLineH = urlFontSize / 72 * 1.2;
+      const scanLineH = scanFontSize / 72 * 1.2;
+      const urlBottomY = cellTop + ch - 0.15;
+      const scanLabelY = shortUrl ? (urlBottomY - urlLineH) : (cellTop + ch - 0.18);
+      const footerTopY = scanLabelY - scanLineH + 0.02;
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(scanFontSize);
+      doc.setTextColor(55, 65, 81);
+      doc.text("Scan to watch video", x + cw / 2, scanLabelY, { align: "center" });
+
+      if (shortUrl) {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(urlFontSize);
+        doc.setTextColor(95, 105, 120);
+        const wrappedUrl = doc.splitTextToSize(shortUrl, cw - 0.24);
+        doc.text(wrappedUrl[0], x + cw / 2, urlBottomY, { align: "center" });
       }
 
-      const footerTopY = cellTop + ch - (showShortUrl ? 0.42 : 0.28);
-      const availableForQr = Math.max(0.95, footerTopY - contentTopY - 0.06);
-      const maxQrCap = cardsPerPage === 4 ? 2.25 : 1.52;
+      const availableForQr = Math.max(0.75, footerTopY - contentTopY - 0.06);
+      const maxQrCap = isLargePrint ? 1.85 : 1.15;
       const qrSize = Math.min(maxQrCap, availableForQr);
 
       const qrDataUrl = await makeQrDataUrl(v.url);
       const qx = x + (cw - qrSize) / 2;
       const qy = contentTopY + Math.max(0.02, (footerTopY - contentTopY - qrSize) / 2);
       doc.addImage(qrDataUrl, "PNG", qx, qy, qrSize, qrSize);
-
-      const shortUrl = showShortUrl ? getShortDisplayUrl(v.url) : "";
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(cardsPerPage === 4 ? 9 : 8);
-      doc.setTextColor(80, 80, 80);
-      const scanLabelY = shortUrl ? (cellTop + ch - 0.30) : (cellTop + ch - 0.18);
-      doc.text("Scan to watch video", x + cw / 2, scanLabelY, { align: "center" });
-
-      if (shortUrl) {
-        doc.setFontSize(cardsPerPage === 4 ? 8 : 7.2);
-        doc.setTextColor(115, 115, 115);
-        doc.text(shortUrl, x + cw / 2, cellTop + ch - 0.16, { align: "center" });
-      }
     }
 
     if (mode === "print") {
