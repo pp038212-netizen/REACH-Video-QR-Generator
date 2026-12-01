@@ -311,21 +311,41 @@ function isValidUrl(url) {
   }
 }
 
-/* Strips leading playlist/category prefix (e.g., "REACH Recovery (...) - " or "REACH - ")
-   so PDF cards show the unique video title such as "PT - General Tips" */
+/* Converts "REACH Recovery (Coma/Minimally Conscious) - PT - General Tips"
+   -> "PT - General Tips (Coma/Minimally Conscious)"
+   and "REACH - OT - Elbow Range of Motion"
+   -> "OT - Elbow Range of Motion" */
 function getPdfCardTitle(video) {
   let clean = (video.title || "").trim();
   const cat = (video.category || "").trim();
+  let qualifier = "";
 
   if (cat && !["PT", "OT", "SLP", "Custom"].includes(cat)) {
     const escapedCat = cat.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const catPrefixRegex = new RegExp(`^${escapedCat}\\s*[-:–—]\\s*`, "i");
-    clean = clean.replace(catPrefixRegex, "");
+    if (catPrefixRegex.test(clean)) {
+      const parenMatch = cat.match(/\(([^)]+)\)/);
+      if (parenMatch) qualifier = parenMatch[1].trim();
+      clean = clean.replace(catPrefixRegex, "");
+    }
   }
 
-  // Fallback strip if title still starts with "REACH ... - " before a discipline or title
-  clean = clean.replace(/^REACH(?:\s+Recovery\s*\([^)]*\))?\s*[-:–—]\s*/i, "");
-  return clean.trim() || video.title;
+  // Fallback check if the leading prefix was embedded directly in the title string
+  const fallbackMatch = clean.match(/^REACH(?:\s+Recovery)?(?:\s*\(([^)]+)\))?\s*[-:–—]\s*/i);
+  if (fallbackMatch) {
+    if (!qualifier && fallbackMatch[1]) {
+      qualifier = fallbackMatch[1].trim();
+    }
+    clean = clean.slice(fallbackMatch[0].length);
+  }
+
+  clean = clean.trim() || video.title;
+
+  if (qualifier && !clean.toLowerCase().includes(qualifier.toLowerCase())) {
+    clean = `${clean} (${qualifier})`;
+  }
+
+  return clean;
 }
 
 function loadSavedCustomVideos() {
@@ -964,11 +984,11 @@ async function generatePDF() {
         doc.setLineDashPattern([], 0);
       }
 
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(11.5);
-      doc.setTextColor(20, 20, 20);
       const cleanTitle = getPdfCardTitle(v);
-      const title = cleanTitle.length <= 36 ? cleanTitle : cleanTitle.slice(0, 33) + "...";
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(cleanTitle.length > 34 ? 10 : 11.5);
+      doc.setTextColor(20, 20, 20);
+      const title = cleanTitle.length <= 48 ? cleanTitle : cleanTitle.slice(0, 45) + "...";
       doc.text(title, x + cw / 2, cellTop + 0.27, { align: "center" });
 
       const qrDataUrl = await makeQrDataUrl(v.url);
