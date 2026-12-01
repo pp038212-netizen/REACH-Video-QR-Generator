@@ -25,11 +25,19 @@
     position: sticky; top: 0; z-index: 10; background: #fff; padding: 14px 16px;
     border-radius: 10px; box-shadow: 0 2px 12px rgba(0,0,0,.12); margin-bottom: 18px;
   }
-  .search-row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .search-row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
   .search {
     flex: 1; min-width: 220px; padding: 10px 12px; border: 1px solid #ccd1d8;
     border-radius: 7px; font-size: 15px;
   }
+  .filter-pills { display: flex; gap: 5px; flex-wrap: wrap; }
+  .pill-btn {
+    padding: 8px 13px; border-radius: 999px; font-size: 13px; font-weight: bold;
+    background: #eef3f9; color: #17365d; border: 1px solid #c5d4e6;
+  }
+  .pill-btn:hover { background: #dce6f2; }
+  .pill-btn.active { background: #17365d; color: #fff; border-color: #17365d; }
+
   .btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
   button {
     padding: 9px 14px; border: 0; border-radius: 7px; font-weight: bold;
@@ -38,6 +46,8 @@
   button:disabled { opacity: 0.55; cursor: not-allowed; }
   .primary { background: #17365d; color: #fff; }
   .primary:hover:not(:disabled) { background: #1f487a; }
+  .print-btn { background: #0f766e; color: #fff; }
+  .print-btn:hover:not(:disabled) { background: #115e59; }
   .secondary { background: #e5e8ec; color: #222; }
   .secondary:hover:not(:disabled) { background: #d6dbe1; }
   .toggle-active { background: #17365d; color: #fff; }
@@ -54,24 +64,52 @@
     display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   }
   .panel-header-actions {
-    display: flex; align-items: center; gap: 10px;
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   }
 
-  .preset-row { display: flex; flex-wrap: wrap; gap: 8px; }
-  .preset-btn {
-    background: #eef3f9; color: #17365d; border: 1px solid #c5d4e6;
-    padding: 7px 12px; font-size: 13px; border-radius: 6px;
+  .preset-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .preset-chip {
+    display: inline-flex; align-items: center; background: #eef3f9;
+    border: 1px solid #c5d4e6; border-radius: 6px; overflow: hidden;
   }
+  .preset-chip.saved { background: #ecfdf5; border-color: #a7f3d0; }
+  .preset-btn {
+    background: transparent; color: #17365d;
+    padding: 7px 12px; font-size: 13px; border-radius: 0;
+  }
+  .preset-chip.saved .preset-btn { color: #065f46; }
   .preset-btn:hover { background: #17365d; color: #fff; }
+  .preset-chip.saved .preset-btn:hover { background: #047857; color: #fff; }
+  .preset-del {
+    background: transparent; color: #b91c1c; padding: 7px 9px; font-size: 12px;
+    border-left: 1px solid #a7f3d0; border-radius: 0;
+  }
+  .preset-del:hover { background: #fee2e2; }
+  .save-preset-btn {
+    background: #fff; color: #17365d; border: 1px dashed #17365d;
+    padding: 6px 11px; font-size: 12px; border-radius: 6px;
+  }
+  .save-preset-btn:hover:not(:disabled) { background: #eef3f9; }
 
   .input-grid { display: flex; flex-wrap: wrap; gap: 8px; }
-  .input-grid input {
+  .input-grid input, .input-grid select {
     flex: 1; min-width: 200px; padding: 9px 11px; border: 1px solid #ccd1d8;
-    border-radius: 7px; font-size: 14px;
+    border-radius: 7px; font-size: 14px; background: #fff;
+  }
+  .options-row {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 10px;
   }
   .checkbox-inline {
-    display: flex; align-items: center; gap: 6px; font-size: 13px;
-    font-weight: 600; color: #333; margin-top: 8px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px; font-size: 13px;
+    font-weight: 600; color: #333; cursor: pointer;
+  }
+  .layout-select-group {
+    display: inline-flex; align-items: center; gap: 7px; font-size: 13px;
+    font-weight: 600; color: #333;
+  }
+  .layout-select-group select {
+    padding: 5px 9px; border: 1px solid #ccd1d8; border-radius: 6px;
+    font-size: 13px; font-weight: 600; color: #17365d; background: #f8fafc;
   }
 
   /* Combined Saved Custom Videos List inside the Custom Video Panel */
@@ -128,6 +166,11 @@
     align-items: center; justify-content: center; flex-shrink: 0;
   }
   .order-title { flex: 1; font-size: 14px; font-weight: 600; }
+  .order-title.edited { color: #0f766e; }
+  .order-edit-input {
+    flex: 1; padding: 5px 8px; border: 1px solid #17365d; border-radius: 5px;
+    font-size: 14px; font-weight: 600;
+  }
   .order-controls { display: flex; gap: 4px; }
   .mini-btn {
     padding: 4px 8px; font-size: 12px; background: #e2e8f0; color: #1e293b;
@@ -188,7 +231,7 @@
 <body>
 <header>
   <h1>REACH Educational Video QR Generator</h1>
-  <p>Select exercises, customize handout details, reorder cards, and download a print-ready PDF.</p>
+  <p>Select exercises, customize handout details, reorder cards, and download or print a PDF.</p>
   <div id="sync-status" class="sync-pill">Loading video catalog...</div>
 </header>
 
@@ -196,21 +239,31 @@
   <div class="toolbar">
     <div class="search-row">
       <input id="search" class="search" placeholder="Search videos by title or discipline...">
+      <div class="filter-pills" id="discipline-pills">
+        <button type="button" class="pill-btn active" data-disc="ALL" onclick="setDisciplineFilter('ALL')">All</button>
+        <button type="button" class="pill-btn" data-disc="PT" onclick="setDisciplineFilter('PT')">PT</button>
+        <button type="button" class="pill-btn" data-disc="OT" onclick="setDisciplineFilter('OT')">OT</button>
+        <button type="button" class="pill-btn" data-disc="SLP" onclick="setDisciplineFilter('SLP')">SLP</button>
+      </div>
       <button type="button" id="selected-only-btn" class="secondary" onclick="toggleSelectedOnly()">Show Selected Only</button>
     </div>
     <div class="btn-row">
       <button type="button" class="secondary" onclick="selectAll()">Select All</button>
       <button type="button" class="secondary" onclick="clearAll()">Clear All</button>
       <button type="button" class="secondary" onclick="copyShareLink()">Copy Link to Selection</button>
-      <button type="button" id="gen-btn" class="primary" onclick="generatePDF()">Generate QR Code PDF</button>
+      <button type="button" id="gen-btn" class="primary" onclick="generatePDF('download')">Download QR PDF</button>
+      <button type="button" id="print-btn" class="print-btn" onclick="generatePDF('print')">Print PDF</button>
       <span class="count" id="count-badge">0 selected (0 pages)</span>
       <span id="status" class="status-msg"></span>
     </div>
   </div>
 
-  <!-- Quick Clinical Presets / Bundles -->
+  <!-- Quick Clinical Presets / Bundles + Saved Therapist Presets -->
   <div class="panel" id="preset-panel">
-    <h3>Quick Clinical Presets / Bundles</h3>
+    <h3>
+      <span>Quick Clinical Presets / Bundles</span>
+      <button type="button" id="save-preset-btn" class="save-preset-btn" onclick="saveCurrentAsPreset()" disabled>+ Save Current Selection as Preset</button>
+    </h3>
     <div class="preset-row" id="preset-buttons"></div>
   </div>
 
@@ -221,796 +274,8 @@
       <input id="handout-header" placeholder="Handout Title / Patient Name (e.g., Home Exercise Program - J.D.)">
       <input id="handout-notes" placeholder="Instructions / Frequency (e.g., Perform 2 sets of 10 reps, twice daily)">
     </div>
-    <label class="checkbox-inline">
-      <input type="checkbox" id="cut-lines" checked>
-      Include subtle dashed cut-line borders around each QR card
-    </label>
-  </div>
-
-  <!-- Reorderable PDF Queue (Always Visible) -->
-  <div class="panel" id="order-panel">
-    <h3>
-      <span>PDF Card Order (Drag or use arrows to reorder)</span>
-      <span class="panel-header-actions">
-        <span style="font-size:12px;font-weight:normal;color:#555;">6 cards per page</span>
-        <button type="button" id="order-clear-btn" class="mini-btn danger" onclick="clearAll()" disabled>Clear All</button>
-      </span>
-    </h3>
-    <div class="order-list" id="order-list">
-      <div class="order-empty">No videos selected yet. Check boxes below or choose a preset above to build your PDF handout.</div>
-    </div>
-  </div>
-
-  <!-- Combined Custom Video Panel: Input row first, saved custom videos listed right below -->
-  <div class="panel">
-    <h3>+ Add Custom Video (Saved to This Browser)</h3>
-    <div class="input-grid">
-      <input id="custom-title" placeholder="Title (e.g., PT - Custom Balance Drill)">
-      <input id="custom-url" placeholder="Video URL (https://...)">
-      <button type="button" class="secondary" onclick="addCustomVideo()">Add Video</button>
-    </div>
-    <div class="saved-custom-list" id="saved-custom-list" style="display:none;"></div>
-  </div>
-
-  <div id="catalog"></div>
-</main>
-
-<div id="qr-staging"></div>
-
-<script>
-const DEFAULT_VIDEOS = [
-  { id: "K51748A5K-w", category: "PT", title: "PT - Ankle Pumps", url: "https://www.youtube.com/watch?v=K51748A5K-w" },
-  { id: "A9Y7D15A1wM", category: "PT", title: "PT - Heel Slides", url: "https://www.youtube.com/watch?v=A9Y7D15A1wM" },
-  { id: "iteGhjOc3ZQ", category: "PT", title: "PT - Leg Kicks", url: "https://www.youtube.com/watch?v=iteGhjOc3ZQ" },
-  { id: "wPM8icPu6H8", category: "PT", title: "PT - Bridging", url: "https://www.youtube.com/watch?v=wPM8icPu6H8" },
-  { id: "vA-rO9E-j3Q", category: "PT", title: "PT - Seated Marching", url: "https://www.youtube.com/watch?v=vA-rO9E-j3Q" },
-  { id: "k5K313X_y8I", category: "PT", title: "PT - Quad Set", url: "https://www.youtube.com/watch?v=k5K313X_y8I" },
-  { id: "jvl9-e157gY", category: "PT", title: "PT - Side Lying Hip Abduction", url: "https://www.youtube.com/watch?v=jvl9-e157gY" },
-  { id: "eIH7URpwrIQ", category: "PT", title: "PT - Sciatic Nerve Glides", url: "https://www.youtube.com/watch?v=eIH7URpwrIQ" },
-  { id: "E7e_fW38T60", category: "OT", title: "OT - Tendon Glides", url: "https://www.youtube.com/watch?v=E7e_fW38T60" },
-  { id: "y2A49A83i0A", category: "OT", title: "OT - Finger Opposition", url: "https://www.youtube.com/watch?v=y2A49A83i0A" },
-  { id: "T7s4n_6kZ_Y", category: "OT", title: "OT - Shoulder Range of Motion", url: "https://www.youtube.com/watch?v=T7s4n_6kZ_Y" },
-  { id: "m29W_L5518M", category: "OT", title: "OT - Adaptive Dressing", url: "https://www.youtube.com/watch?v=m29W_L5518M" },
-  { id: "0S97N0B4vY8", category: "SLP", title: "SLP - Effortful Swallow", url: "https://www.youtube.com/watch?v=0S97N0B4vY8" },
-  { id: "xP7c_cW9kR4", category: "SLP", title: "SLP - Mendelsohn Maneuver", url: "https://www.youtube.com/watch?v=xP7c_cW9kR4" },
-  { id: "X8P5T4x2L6k", category: "SLP", title: "SLP - Shaker Exercise", url: "https://www.youtube.com/watch?v=X8P5T4x2L6k" },
-  { id: "zL9Q2V8W1nM", category: "SLP", title: "SLP - Lip and Tongue Exercises", url: "https://www.youtube.com/watch?v=zL9Q2V8W1nM" },
-  { id: "comm-board",  category: "SLP", title: "SLP - Communication Board", url: "REPLACE_WITH_COMMUNICATION_BOARD_URL" }
-];
-
-// Matches whole words/tags anywhere in the title or category (e.g. "PT", "(PT)", "PT -", "Physical Therapy")
-const CLINICAL_PRESETS = [
-  { name: "PT Complete Bundle", regex: /\b(PT|Physical Therapy)\b/i },
-  { name: "OT Complete Bundle", regex: /\b(OT|Occupational Therapy)\b/i },
-  { name: "SLP Complete Bundle", regex: /\b(SLP|Speech(?:-Language)?(?: Pathology| Therapy)?)\b/i },
-  { name: "PT + OT Mobility & ADL", regex: /\b(PT|Physical Therapy|OT|Occupational Therapy)\b/i },
-  { name: "All Disciplines (PT / OT / SLP)", regex: /\b(PT|Physical Therapy|OT|Occupational Therapy|SLP|Speech)\b/i }
-];
-
-const STORAGE_KEY = "reach_custom_videos_v1";
-let allVideos = [];
-let selectedOrder = [];
-let collapsedCategories = new Set();
-let showSelectedOnly = false;
-let dragSourceIndex = null;
-
-function setSyncBadge(text, mode) {
-  const badge = document.getElementById("sync-status");
-  badge.textContent = text;
-  badge.className = "sync-pill" + (mode ? ` ${mode}` : "");
-}
-
-function isValidUrl(url) {
-  if (!url || typeof url !== "string") return false;
-  if (url.includes("REPLACE_WITH")) return false;
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "http:" || parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
-}
-
-/* Converts "REACH Recovery (Coma/Minimally Conscious) - PT - General Tips"
-   -> "PT - General Tips (Coma/Minimally Conscious)"
-   and "REACH - OT - Elbow Range of Motion"
-   -> "OT - Elbow Range of Motion" */
-function getPdfCardTitle(video) {
-  let clean = (video.title || "").trim();
-  const cat = (video.category || "").trim();
-  let qualifier = "";
-
-  if (cat && !["PT", "OT", "SLP", "Custom"].includes(cat)) {
-    const escapedCat = cat.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const catPrefixRegex = new RegExp(`^${escapedCat}\\s*[-:–—]\\s*`, "i");
-    if (catPrefixRegex.test(clean)) {
-      const parenMatch = cat.match(/\(([^)]+)\)/);
-      if (parenMatch) qualifier = parenMatch[1].trim();
-      clean = clean.replace(catPrefixRegex, "");
-    }
-  }
-
-  // Fallback check if the leading prefix was embedded directly in the title string
-  const fallbackMatch = clean.match(/^REACH(?:\s+Recovery)?(?:\s*\(([^)]+)\))?\s*[-:–—]\s*/i);
-  if (fallbackMatch) {
-    if (!qualifier && fallbackMatch[1]) {
-      qualifier = fallbackMatch[1].trim();
-    }
-    clean = clean.slice(fallbackMatch[0].length);
-  }
-
-  clean = clean.trim() || video.title;
-
-  if (qualifier && !clean.toLowerCase().includes(qualifier.toLowerCase())) {
-    clean = `${clean} (${qualifier})`;
-  }
-
-  return clean;
-}
-
-function loadSavedCustomVideos() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.map((item, idx) => ({
-      ...item,
-      id: item.id ? String(item.id) : `custom-${Date.now()}-${idx}`,
-      category: "Custom",
-      isCustom: true
-    }));
-  } catch {
-    return [];
-  }
-}
-
-function saveCustomVideos() {
-  try {
-    const customs = allVideos.filter(v => v.isCustom);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(customs));
-  } catch (e) {
-    console.warn("Could not save custom videos to localStorage:", e);
-  }
-}
-
-function deleteCustomVideo(targetId) {
-  const idStr = String(targetId);
-  selectedOrder = selectedOrder.filter(item => String(item) !== idStr);
-  allVideos = allVideos.filter(item => String(item.id) !== idStr);
-  saveCustomVideos();
-  showStatus("Custom video deleted.");
-  renderAll();
-}
-
-async function loadCatalogVideos() {
-  const savedCustoms = loadSavedCustomVideos();
-  try {
-    const res = await fetch(`./videos.json?t=${Date.now()}`, { cache: "no-store" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const payload = await res.json();
-    const list = Array.isArray(payload) ? payload : payload.videos;
-    if (!Array.isArray(list) || list.length === 0) {
-      throw new Error("videos.json has no entries yet");
-    }
-    allVideos = [...list, ...savedCustoms];
-    const updatedLabel = payload.updated_at ? ` • synced ${payload.updated_at}` : "";
-    setSyncBadge(`Playlist Catalog Loaded (${list.length} videos${updatedLabel})`, "live");
-  } catch (err) {
-    console.warn("Using DEFAULT_VIDEOS fallback:", err);
-    allVideos = [...DEFAULT_VIDEOS, ...savedCustoms];
-    setSyncBadge("Using built-in catalog (run GitHub playlist sync to populate videos.json)", "fallback");
-  }
-}
-
-function applyShareParamsFromUrl() {
-  const params = new URLSearchParams(window.location.search);
-  const preset = params.get("ids");
-  if (!preset) return;
-
-  preset.split(",").forEach(raw => {
-    const token = raw.trim();
-    if (!token) return;
-    const match = allVideos.find(v => String(v.id) === token);
-    if (match && !selectedOrder.includes(match.id)) {
-      selectedOrder.push(match.id);
-    }
-  });
-}
-
-async function init() {
-  await loadCatalogVideos();
-  applyShareParamsFromUrl();
-  renderPresets();
-  renderAll();
-}
-
-function resolvePresetIds(preset) {
-  const standardVideos = allVideos.filter(v => !v.isCustom);
-  if (preset.regex instanceof RegExp) {
-    return standardVideos
-      .filter(v => preset.regex.test(`${v.title || ""} ${v.category || ""}`))
-      .map(v => v.id);
-  }
-  if (Array.isArray(preset.ids)) {
-    return preset.ids.filter(id => standardVideos.some(v => String(v.id) === String(id)));
-  }
-  return [];
-}
-
-function renderPresets() {
-  const container = document.getElementById("preset-buttons");
-  const panel = document.getElementById("preset-panel");
-  panel.style.display = "block";
-  container.innerHTML = "";
-
-  // 1. Render discipline presets (PT, OT, SLP, etc.) that match >= 1 video
-  CLINICAL_PRESETS.forEach(p => {
-    const matchedIds = resolvePresetIds(p);
-    if (matchedIds.length === 0) return;
-
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "preset-btn";
-    btn.textContent = `${p.name} (${matchedIds.length})`;
-    btn.onclick = () => {
-      selectedOrder = [...matchedIds];
-      showStatus(`Applied preset: ${p.name}`);
-      renderAll();
-    };
-    container.appendChild(btn);
-  });
-
-  // 2. Also add playlist-level bundle buttons (e.g., REACH Recovery, REACH)
-  const playlistCategories = new Map();
-  allVideos.filter(v => !v.isCustom && v.category).forEach(v => {
-    const label = v.category.trim();
-    const key = label.toLowerCase();
-    if (["pt", "ot", "slp"].includes(key)) return;
-    if (!playlistCategories.has(key)) playlistCategories.set(key, { label, ids: [] });
-    playlistCategories.get(key).ids.push(v.id);
-  });
-
-  playlistCategories.forEach(({ label, ids }) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "preset-btn";
-    btn.textContent = `${label} Complete Bundle (${ids.length})`;
-    btn.onclick = () => {
-      selectedOrder = [...ids];
-      showStatus(`Applied preset: ${label} Complete Bundle`);
-      renderAll();
-    };
-    container.appendChild(btn);
-  });
-}
-
-function showStatus(msg) {
-  const el = document.getElementById("status");
-  el.textContent = msg;
-  setTimeout(() => { if (el.textContent === msg) el.textContent = ""; }, 3000);
-}
-
-function toggleSelectedOnly() {
-  showSelectedOnly = !showSelectedOnly;
-  const btn = document.getElementById("selected-only-btn");
-  btn.className = showSelectedOnly ? "toggle-active" : "secondary";
-  btn.textContent = showSelectedOnly ? "Showing Selected Only" : "Show Selected Only";
-  renderAll();
-}
-
-function toggleCategoryCollapse(category) {
-  if (collapsedCategories.has(category)) collapsedCategories.delete(category);
-  else collapsedCategories.add(category);
-  renderCatalog();
-}
-
-function toggleCategorySelect(category, e) {
-  e.stopPropagation();
-  const catVideos = allVideos.filter(v => !v.isCustom && v.category === category);
-  const allChecked = catVideos.every(v => selectedOrder.includes(v.id));
-  if (allChecked) {
-    const catIds = new Set(catVideos.map(v => v.id));
-    selectedOrder = selectedOrder.filter(id => !catIds.has(id));
-  } else {
-    catVideos.forEach(v => {
-      if (!selectedOrder.includes(v.id)) selectedOrder.push(v.id);
-    });
-  }
-  renderAll();
-}
-
-function toggleVideo(id, checked) {
-  if (checked) {
-    if (!selectedOrder.includes(id)) selectedOrder.push(id);
-  } else {
-    selectedOrder = selectedOrder.filter(item => String(item) !== String(id));
-  }
-  renderAll();
-}
-
-function renderAll() {
-  renderCustomVideosList();
-  renderCatalog();
-  renderOrderList();
-  updateCountBadge();
-}
-
-function updateCountBadge() {
-  const count = selectedOrder.length;
-  const pages = count === 0 ? 0 : Math.ceil(count / 6);
-  const pageLabel = pages === 1 ? "1 page" : `${pages} pages`;
-  document.getElementById("count-badge").textContent = `${count} selected (${pageLabel})`;
-}
-
-/* Renders saved custom videos directly inside the "+ Add Custom Video" panel */
-function renderCustomVideosList() {
-  const listEl = document.getElementById("saved-custom-list");
-  const q = document.getElementById("search").value.toLowerCase();
-  const customs = allVideos.filter(v => v.isCustom);
-
-  if (customs.length === 0) {
-    listEl.style.display = "none";
-    listEl.innerHTML = "";
-    return;
-  }
-
-  listEl.style.display = "flex";
-  listEl.innerHTML = "";
-
-  customs.forEach(v => {
-    const isSelected = selectedOrder.includes(v.id);
-    const matchesSearch = (v.title + " " + v.url).toLowerCase().includes(q);
-    const matchesFilter = !showSelectedOnly || isSelected;
-    if (!matchesSearch || !matchesFilter) return;
-
-    const row = document.createElement("div");
-    row.className = "saved-custom-row";
-
-    const label = document.createElement("label");
-    const cb = document.createElement("input");
-    cb.type = "checkbox";
-    cb.checked = isSelected;
-    cb.onchange = () => toggleVideo(v.id, cb.checked);
-
-    const titleSpan = document.createElement("span");
-    titleSpan.className = "title";
-    titleSpan.textContent = v.title;
-
-    label.appendChild(cb);
-    label.appendChild(titleSpan);
-
-    const valid = isValidUrl(v.url);
-    if (!valid) {
-      const warn = document.createElement("span");
-      warn.className = "url-warning";
-      warn.textContent = "⚠ Invalid URL";
-      label.appendChild(warn);
-    }
-
-    row.appendChild(label);
-
-    const urlHint = document.createElement("span");
-    urlHint.className = "saved-custom-url";
-    urlHint.textContent = v.url;
-    urlHint.title = v.url;
-    row.appendChild(urlHint);
-
-    const preview = document.createElement("a");
-    preview.className = valid ? "preview-link" : "preview-link disabled";
-    preview.href = valid ? v.url : "#";
-    preview.target = "_blank";
-    preview.rel = "noopener noreferrer";
-    preview.textContent = "Preview ↗";
-    row.appendChild(preview);
-
-    const del = document.createElement("button");
-    del.type = "button";
-    del.className = "remove-btn";
-    del.textContent = "Delete";
-    del.title = "Delete saved custom video";
-    del.onclick = (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      deleteCustomVideo(v.id);
-    };
-    row.appendChild(del);
-
-    listEl.appendChild(row);
-  });
-
-  if (listEl.children.length === 0) {
-    listEl.style.display = "none";
-  }
-}
-
-function renderOrderList() {
-  const list = document.getElementById("order-list");
-  const clearBtn = document.getElementById("order-clear-btn");
-  clearBtn.disabled = selectedOrder.length === 0;
-
-  if (selectedOrder.length === 0) {
-    list.innerHTML = `<div class="order-empty">No videos selected yet. Check boxes below or choose a preset above to build your PDF handout.</div>`;
-    return;
-  }
-
-  list.innerHTML = "";
-
-  selectedOrder.forEach((id, idx) => {
-    const v = allVideos.find(item => String(item.id) === String(id));
-    if (!v) return;
-
-    const row = document.createElement("div");
-    row.className = "order-item";
-    row.draggable = true;
-
-    row.ondragstart = () => {
-      dragSourceIndex = idx;
-      row.classList.add("dragging");
-    };
-    row.ondragend = () => {
-      dragSourceIndex = null;
-      row.classList.remove("dragging");
-    };
-    row.ondragover = (e) => {
-      e.preventDefault();
-    };
-    row.ondrop = (e) => {
-      e.preventDefault();
-      if (dragSourceIndex === null || dragSourceIndex === idx) return;
-      const moved = selectedOrder.splice(dragSourceIndex, 1)[0];
-      selectedOrder.splice(idx, 0, moved);
-      renderAll();
-    };
-
-    const handle = document.createElement("span");
-    handle.className = "drag-handle";
-    handle.textContent = "☰";
-    handle.title = "Drag to reorder";
-
-    const num = document.createElement("span");
-    num.className = "order-num";
-    num.textContent = idx + 1;
-
-    const title = document.createElement("span");
-    title.className = "order-title";
-    title.textContent = getPdfCardTitle(v);
-
-    const controls = document.createElement("div");
-    controls.className = "order-controls";
-
-    const upBtn = document.createElement("button");
-    upBtn.type = "button";
-    upBtn.className = "mini-btn";
-    upBtn.textContent = "↑";
-    upBtn.title = "Move up";
-    upBtn.disabled = idx === 0;
-    upBtn.onclick = () => {
-      [selectedOrder[idx - 1], selectedOrder[idx]] = [selectedOrder[idx], selectedOrder[idx - 1]];
-      renderAll();
-    };
-
-    const downBtn = document.createElement("button");
-    downBtn.type = "button";
-    downBtn.className = "mini-btn";
-    downBtn.textContent = "↓";
-    downBtn.title = "Move down";
-    downBtn.disabled = idx === selectedOrder.length - 1;
-    downBtn.onclick = () => {
-      [selectedOrder[idx + 1], selectedOrder[idx]] = [selectedOrder[idx], selectedOrder[idx + 1]];
-      renderAll();
-    };
-
-    const removeBtn = document.createElement("button");
-    removeBtn.type = "button";
-    removeBtn.className = "mini-btn danger";
-    removeBtn.textContent = "✕";
-    removeBtn.title = "Remove from selection";
-    removeBtn.onclick = () => toggleVideo(id, false);
-
-    controls.appendChild(upBtn);
-    controls.appendChild(downBtn);
-    controls.appendChild(removeBtn);
-
-    row.appendChild(handle);
-    row.appendChild(num);
-    row.appendChild(title);
-    row.appendChild(controls);
-    list.appendChild(row);
-  });
-}
-
-function renderCatalog() {
-  const container = document.getElementById("catalog");
-  const q = document.getElementById("search").value.toLowerCase();
-  const groups = {};
-
-  allVideos.filter(v => !v.isCustom).forEach(v => {
-    if (!groups[v.category]) groups[v.category] = [];
-    groups[v.category].push(v);
-  });
-
-  container.innerHTML = "";
-  Object.entries(groups).forEach(([category, vids]) => {
-    const isCollapsed = collapsedCategories.has(category);
-    const section = document.createElement("section");
-    section.className = "category";
-
-    const headerBar = document.createElement("div");
-    headerBar.className = "category-header";
-    headerBar.onclick = () => toggleCategoryCollapse(category);
-
-    const arrow = document.createElement("span");
-    arrow.className = "collapse-arrow";
-    arrow.textContent = isCollapsed ? "▸" : "▾";
-
-    const h2 = document.createElement("h2");
-    h2.textContent = category;
-
-    const countSpan = document.createElement("span");
-    countSpan.className = "cat-count";
-    countSpan.textContent = `(${vids.length})`;
-
-    const allChecked = vids.every(v => selectedOrder.includes(v.id));
-    const catBtn = document.createElement("button");
-    catBtn.type = "button";
-    catBtn.className = "cat-select-btn";
-    catBtn.textContent = allChecked ? `Clear ${category}` : `Select All ${category}`;
-    catBtn.onclick = (e) => toggleCategorySelect(category, e);
-
-    headerBar.appendChild(arrow);
-    headerBar.appendChild(h2);
-    headerBar.appendChild(countSpan);
-    headerBar.appendChild(catBtn);
-    section.appendChild(headerBar);
-
-    let visibleCount = 0;
-    vids.forEach(v => {
-      const isSelected = selectedOrder.includes(v.id);
-      const matchesSearch = (v.title + " " + v.category).toLowerCase().includes(q);
-      const matchesFilter = !showSelectedOnly || isSelected;
-      const visible = matchesSearch && matchesFilter;
-      if (visible) visibleCount++;
-
-      const row = document.createElement("div");
-      row.className = "video";
-      row.style.display = (!isCollapsed && visible) ? "flex" : "none";
-
-      const label = document.createElement("label");
-      const cb = document.createElement("input");
-      cb.type = "checkbox";
-      cb.checked = isSelected;
-      cb.onchange = () => toggleVideo(v.id, cb.checked);
-
-      const span = document.createElement("span");
-      span.className = "title";
-      span.textContent = v.title;
-
-      label.appendChild(cb);
-      label.appendChild(span);
-
-      const valid = isValidUrl(v.url);
-      if (!valid) {
-        const warn = document.createElement("span");
-        warn.className = "url-warning";
-        warn.textContent = "⚠ Invalid / Placeholder URL";
-        warn.title = `Current URL (${v.url}) is not a valid web link.`;
-        label.appendChild(warn);
-      }
-
-      row.appendChild(label);
-
-      const preview = document.createElement("a");
-      preview.className = valid ? "preview-link" : "preview-link disabled";
-      preview.href = valid ? v.url : "#";
-      preview.target = "_blank";
-      preview.rel = "noopener noreferrer";
-      preview.textContent = "Preview ↗";
-      row.appendChild(preview);
-
-      section.appendChild(row);
-    });
-
-    if (visibleCount === 0 && (q || showSelectedOnly)) {
-      section.style.display = "none";
-    }
-    container.appendChild(section);
-  });
-}
-
-function selectAll() {
-  allVideos.forEach(v => {
-    if (!selectedOrder.includes(v.id)) selectedOrder.push(v.id);
-  });
-  renderAll();
-}
-
-function clearAll() {
-  selectedOrder = [];
-  renderAll();
-}
-
-function addCustomVideo() {
-  const titleEl = document.getElementById("custom-title");
-  const urlEl = document.getElementById("custom-url");
-  const title = titleEl.value.trim();
-  const url = urlEl.value.trim();
-
-  if (!title || !url) {
-    alert("Please enter both a title and a URL.");
-    return;
-  }
-  if (!isValidUrl(url)) {
-    const proceed = confirm("Warning: That URL does not start with http:// or https://. Add it anyway?");
-    if (!proceed) return;
-  }
-
-  const newId = "custom-" + Date.now();
-  allVideos.push({ id: newId, category: "Custom", title: title, url: url, isCustom: true });
-  selectedOrder.push(newId);
-  saveCustomVideos();
-
-  titleEl.value = "";
-  urlEl.value = "";
-  showStatus("Custom video saved to browser!");
-  renderAll();
-}
-
-function copyShareLink() {
-  const shareableIds = selectedOrder.filter(id => !String(id).startsWith("custom-"));
-  if (shareableIds.length === 0) {
-    alert("Select at least one playlist/catalog video to copy a shareable link.");
-    return;
-  }
-  const url = new URL(window.location.href);
-  url.searchParams.set("ids", shareableIds.join(","));
-  navigator.clipboard.writeText(url.toString()).then(() => {
-    showStatus("Link copied to clipboard!");
-  });
-}
-
-function makeQrDataUrl(text) {
-  return new Promise((resolve) => {
-    const staging = document.getElementById("qr-staging");
-    staging.innerHTML = "";
-    new QRCode(staging, {
-      text: text,
-      width: 360,
-      height: 360,
-      colorDark: "#000000",
-      colorLight: "#ffffff",
-      correctLevel: QRCode.CorrectLevel.M
-    });
-    setTimeout(() => {
-      const canvas = staging.querySelector("canvas");
-      if (canvas) {
-        resolve(canvas.toDataURL("image/png"));
-      } else {
-        const img = staging.querySelector("img");
-        resolve(img ? img.src : "");
-      }
-    }, 30);
-  });
-}
-
-async function generatePDF() {
-  const selected = selectedOrder
-    .map(id => allVideos.find(v => String(v.id) === String(id)))
-    .filter(Boolean);
-
-  if (selected.length === 0) {
-    alert("Please select at least one video.");
-    return;
-  }
-
-  const invalidItems = selected.filter(v => !isValidUrl(v.url));
-  if (invalidItems.length > 0) {
-    const names = invalidItems.map(v => getPdfCardTitle(v)).join(", ");
-    const proceed = confirm(`Warning: The following selected item(s) have a placeholder or invalid URL and will not open a valid video when scanned:\n\n${names}\n\nGenerate PDF anyway?`);
-    if (!proceed) return;
-  }
-
-  const btn = document.getElementById("gen-btn");
-  btn.disabled = true;
-  btn.textContent = "Generating PDF...";
-
-  try {
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ orientation: "portrait", unit: "in", format: "letter" });
-    const pw = 8.5, ph = 11.0;
-    const cols = 2, rows = 3;
-    const mx = 0.55;
-
-    const headerText = document.getElementById("handout-header").value.trim();
-    const notesText = document.getElementById("handout-notes").value.trim();
-    const drawCutLines = document.getElementById("cut-lines").checked;
-
-    const hasTopBanner = Boolean(headerText || notesText);
-    const topMargin = hasTopBanner ? 1.15 : 0.55;
-    const bottomMargin = 0.50;
-    const cw = (pw - 2 * mx) / cols;
-    const ch = (ph - topMargin - bottomMargin) / rows;
-    const qrSize = hasTopBanner ? 1.56 : 1.72;
-
-    function drawPageHeader(pageNum, totalPages) {
-      if (!hasTopBanner) return;
-      let yCursor = 0.45;
-      if (headerText) {
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(14);
-        doc.setTextColor(23, 54, 93);
-        doc.text(headerText, mx, yCursor);
-        yCursor += 0.22;
-      }
-      if (notesText) {
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(10);
-        doc.setTextColor(60, 60, 60);
-        const wrapped = doc.splitTextToSize(notesText, pw - 2 * mx);
-        doc.text(wrapped[0], mx, yCursor);
-      }
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8);
-      doc.setTextColor(120, 120, 120);
-      doc.text(`Page ${pageNum} of ${totalPages}`, pw - mx, 0.45, { align: "right" });
-
-      doc.setDrawColor(200, 208, 218);
-      doc.setLineDashPattern([], 0);
-      doc.line(mx, topMargin - 0.12, pw - mx, topMargin - 0.12);
-      doc.setTextColor(0, 0, 0);
-    }
-
-    const totalPages = Math.ceil(selected.length / 6);
-
-    for (let i = 0; i < selected.length; i++) {
-      const v = selected[i];
-      const pos = i % 6;
-      const pageNum = Math.floor(i / 6) + 1;
-
-      if (pos === 0) {
-        if (i > 0) doc.addPage();
-        drawPageHeader(pageNum, totalPages);
-      }
-
-      const col = pos % 2;
-      const row = Math.floor(pos / 2);
-      const x = mx + col * cw;
-      const cellTop = topMargin + row * ch;
-
-      if (drawCutLines) {
-        doc.setDrawColor(190, 196, 204);
-        doc.setLineDashPattern([0.06, 0.06], 0);
-        doc.rect(x + 0.04, cellTop + 0.04, cw - 0.08, ch - 0.08);
-        doc.setLineDashPattern([], 0);
-      }
-
-      const cleanTitle = getPdfCardTitle(v);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(cleanTitle.length > 34 ? 10 : 11.5);
-      doc.setTextColor(20, 20, 20);
-      const title = cleanTitle.length <= 48 ? cleanTitle : cleanTitle.slice(0, 45) + "...";
-      doc.text(title, x + cw / 2, cellTop + 0.27, { align: "center" });
-
-      const qrDataUrl = await makeQrDataUrl(v.url);
-      const qx = x + (cw - qrSize) / 2;
-      const qy = cellTop + (ch - qrSize) / 2 + 0.03;
-      doc.addImage(qrDataUrl, "PNG", qx, qy, qrSize, qrSize);
-
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8);
-      doc.setTextColor(90, 90, 90);
-      doc.text("Scan to watch video", x + cw / 2, cellTop + ch - 0.16, { align: "center" });
-    }
-
-    doc.save("REACH_Video_QR_Codes.pdf");
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "Generate QR Code PDF";
-  }
-}
-
-document.getElementById("search").addEventListener("input", renderAll);
-init();
-</script>
-</body>
-</html>
+    <div class="options-row">
+      <label class="layout-select-group">
+        <span>Cards per page:</span>
+        <select id="grid-layout" onchange="onLayoutChange()">
+          <option value="6" selected>Standard (2×3 • 6 cards/page)</option>
