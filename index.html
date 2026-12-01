@@ -68,6 +68,41 @@
     font-weight: 600; color: #333; margin-top: 8px; cursor: pointer;
   }
 
+  /* Combined Saved Custom Videos List inside the Custom Video Panel */
+  .saved-custom-list {
+    margin-top: 12px;
+    border-top: 1px solid #e5e8ec;
+    padding-top: 8px;
+    display: flex;
+    flex-direction: column;
+  }
+  .saved-custom-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 6px;
+    border-bottom: 1px solid #f0f2f5;
+  }
+  .saved-custom-row:last-child { border-bottom: none; }
+  .saved-custom-row:hover { background: #fafafa; }
+  .saved-custom-row label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    cursor: pointer;
+    min-width: 0;
+  }
+  .saved-custom-row input[type="checkbox"] { width: 17px; height: 17px; cursor: pointer; flex-shrink: 0; }
+  .saved-custom-url {
+    font-size: 12px;
+    color: #64748b;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 280px;
+  }
+
   .order-list { display: flex; flex-direction: column; gap: 6px; }
   .order-item {
     display: flex; align-items: center; gap: 10px; padding: 8px 12px;
@@ -134,9 +169,9 @@
     background: #f1f5f9; color: #94a3b8; pointer-events: none;
   }
   .remove-btn {
-    background: transparent; color: #b91c1c; padding: 5px 8px; font-size: 12px;
+    background: #fee2e2; color: #b91c1c; padding: 5px 10px; font-size: 12px; border-radius: 6px;
   }
-  .remove-btn:hover { background: #fee2e2; }
+  .remove-btn:hover { background: #fecaca; }
   #qr-staging { position: absolute; left: -9999px; top: -9999px; }
 </style>
 </head>
@@ -163,7 +198,7 @@
     </div>
   </div>
 
-  <!-- Clinical Presets -->
+  <!-- Quick Clinical Presets / Bundles -->
   <div class="panel" id="preset-panel">
     <h3>Quick Clinical Presets / Bundles</h3>
     <div class="preset-row" id="preset-buttons"></div>
@@ -191,7 +226,7 @@
     <div class="order-list" id="order-list"></div>
   </div>
 
-  <!-- Add Custom Video -->
+  <!-- Combined Custom Video Panel: Input row first, saved custom videos listed right below -->
   <div class="panel">
     <h3>+ Add Custom Video (Saved to This Browser)</h3>
     <div class="input-grid">
@@ -199,6 +234,7 @@
       <input id="custom-url" placeholder="Video URL (https://...)">
       <button type="button" class="secondary" onclick="addCustomVideo()">Add Video</button>
     </div>
+    <div class="saved-custom-list" id="saved-custom-list" style="display:none;"></div>
   </div>
 
   <div id="catalog"></div>
@@ -227,11 +263,14 @@ const DEFAULT_VIDEOS = [
   { id: "comm-board",  category: "SLP", title: "SLP - Communication Board", url: "REPLACE_WITH_COMMUNICATION_BOARD_URL" }
 ];
 
+// Presets match dynamically by discipline category (or optional video IDs/keywords)
+// so they always work regardless of which videos are in your synced YouTube playlists.
 const CLINICAL_PRESETS = [
-  { name: "Lower Extremity / Post-Op Basics", ids: ["K51748A5K-w", "A9Y7D15A1wM", "iteGhjOc3ZQ", "wPM8icPu6H8", "k5K313X_y8I"] },
-  { name: "Seated Mobility & Endurance", ids: ["K51748A5K-w", "vA-rO9E-j3Q", "T7s4n_6kZ_Y"] },
-  { name: "Upper Extremity & ADL Bundle", ids: ["E7e_fW38T60", "y2A49A83i0A", "T7s4n_6kZ_Y", "m29W_L5518M"] },
-  { name: "Dysphagia & Oral Motor Bundle", ids: ["0S97N0B4vY8", "xP7c_cW9kR4", "X8P5T4x2L6k", "zL9Q2V8W1nM"] }
+  { name: "PT Complete Bundle", categories: ["PT"] },
+  { name: "OT Complete Bundle", categories: ["OT"] },
+  { name: "SLP Complete Bundle", categories: ["SLP"] },
+  { name: "PT + OT Mobility & ADL", categories: ["PT", "OT"] },
+  { name: "All Disciplines (PT / OT / SLP)", categories: ["PT", "OT", "SLP"] }
 ];
 
 const STORAGE_KEY = "reach_custom_videos_v1";
@@ -263,7 +302,13 @@ function loadSavedCustomVideos() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((item, idx) => ({
+      ...item,
+      id: item.id ? String(item.id) : `custom-${Date.now()}-${idx}`,
+      category: "Custom",
+      isCustom: true
+    }));
   } catch {
     return [];
   }
@@ -276,6 +321,15 @@ function saveCustomVideos() {
   } catch (e) {
     console.warn("Could not save custom videos to localStorage:", e);
   }
+}
+
+function deleteCustomVideo(targetId) {
+  const idStr = String(targetId);
+  selectedOrder = selectedOrder.filter(item => String(item) !== idStr);
+  allVideos = allVideos.filter(item => String(item.id) !== idStr);
+  saveCustomVideos();
+  showStatus("Custom video deleted.");
+  renderAll();
 }
 
 async function loadCatalogVideos() {
@@ -320,6 +374,18 @@ async function init() {
   renderAll();
 }
 
+function resolvePresetIds(preset) {
+  if (Array.isArray(preset.categories) && preset.categories.length > 0) {
+    return allVideos
+      .filter(v => !v.isCustom && preset.categories.includes(v.category))
+      .map(v => v.id);
+  }
+  if (Array.isArray(preset.ids)) {
+    return preset.ids.filter(id => allVideos.some(v => String(v.id) === String(id)));
+  }
+  return [];
+}
+
 function renderPresets() {
   const container = document.getElementById("preset-buttons");
   const panel = document.getElementById("preset-panel");
@@ -327,16 +393,16 @@ function renderPresets() {
 
   let renderedCount = 0;
   CLINICAL_PRESETS.forEach(p => {
-    const validIds = p.ids.filter(id => allVideos.some(v => v.id === id));
-    if (validIds.length === 0) return;
+    const matchedIds = resolvePresetIds(p);
+    if (matchedIds.length === 0) return;
 
     renderedCount++;
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "preset-btn";
-    btn.textContent = p.name;
+    btn.textContent = `${p.name} (${matchedIds.length})`;
     btn.onclick = () => {
-      selectedOrder = [...validIds];
+      selectedOrder = [...matchedIds];
       showStatus(`Applied preset: ${p.name}`);
       renderAll();
     };
@@ -357,7 +423,7 @@ function toggleSelectedOnly() {
   const btn = document.getElementById("selected-only-btn");
   btn.className = showSelectedOnly ? "toggle-active" : "secondary";
   btn.textContent = showSelectedOnly ? "Showing Selected Only" : "Show Selected Only";
-  renderCatalog();
+  renderAll();
 }
 
 function toggleCategoryCollapse(category) {
@@ -368,7 +434,7 @@ function toggleCategoryCollapse(category) {
 
 function toggleCategorySelect(category, e) {
   e.stopPropagation();
-  const catVideos = allVideos.filter(v => v.category === category);
+  const catVideos = allVideos.filter(v => !v.isCustom && v.category === category);
   const allChecked = catVideos.every(v => selectedOrder.includes(v.id));
   if (allChecked) {
     const catIds = new Set(catVideos.map(v => v.id));
@@ -385,12 +451,13 @@ function toggleVideo(id, checked) {
   if (checked) {
     if (!selectedOrder.includes(id)) selectedOrder.push(id);
   } else {
-    selectedOrder = selectedOrder.filter(item => item !== id);
+    selectedOrder = selectedOrder.filter(item => String(item) !== String(id));
   }
   renderAll();
 }
 
 function renderAll() {
+  renderCustomVideosList();
   renderCatalog();
   renderOrderList();
   updateCountBadge();
@@ -401,6 +468,87 @@ function updateCountBadge() {
   const pages = count === 0 ? 0 : Math.ceil(count / 6);
   const pageLabel = pages === 1 ? "1 page" : `${pages} pages`;
   document.getElementById("count-badge").textContent = `${count} selected (${pageLabel})`;
+}
+
+/* Renders saved custom videos directly inside the "+ Add Custom Video" panel */
+function renderCustomVideosList() {
+  const listEl = document.getElementById("saved-custom-list");
+  const q = document.getElementById("search").value.toLowerCase();
+  const customs = allVideos.filter(v => v.isCustom);
+
+  if (customs.length === 0) {
+    listEl.style.display = "none";
+    listEl.innerHTML = "";
+    return;
+  }
+
+  listEl.style.display = "flex";
+  listEl.innerHTML = "";
+
+  customs.forEach(v => {
+    const isSelected = selectedOrder.includes(v.id);
+    const matchesSearch = (v.title + " " + v.url).toLowerCase().includes(q);
+    const matchesFilter = !showSelectedOnly || isSelected;
+    if (!matchesSearch || !matchesFilter) return;
+
+    const row = document.createElement("div");
+    row.className = "saved-custom-row";
+
+    const label = document.createElement("label");
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = isSelected;
+    cb.onchange = () => toggleVideo(v.id, cb.checked);
+
+    const titleSpan = document.createElement("span");
+    titleSpan.className = "title";
+    titleSpan.textContent = v.title;
+
+    label.appendChild(cb);
+    label.appendChild(titleSpan);
+
+    const valid = isValidUrl(v.url);
+    if (!valid) {
+      const warn = document.createElement("span");
+      warn.className = "url-warning";
+      warn.textContent = "⚠ Invalid URL";
+      label.appendChild(warn);
+    }
+
+    row.appendChild(label);
+
+    const urlHint = document.createElement("span");
+    urlHint.className = "saved-custom-url";
+    urlHint.textContent = v.url;
+    urlHint.title = v.url;
+    row.appendChild(urlHint);
+
+    const preview = document.createElement("a");
+    preview.className = valid ? "preview-link" : "preview-link disabled";
+    preview.href = valid ? v.url : "#";
+    preview.target = "_blank";
+    preview.rel = "noopener noreferrer";
+    preview.textContent = "Preview ↗";
+    row.appendChild(preview);
+
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "remove-btn";
+    del.textContent = "Delete";
+    del.title = "Delete saved custom video";
+    del.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      deleteCustomVideo(v.id);
+    };
+    row.appendChild(del);
+
+    listEl.appendChild(row);
+  });
+
+  if (listEl.children.length === 0) {
+    listEl.style.display = "none";
+  }
 }
 
 function renderOrderList() {
@@ -417,7 +565,7 @@ function renderOrderList() {
   list.innerHTML = "";
 
   selectedOrder.forEach((id, idx) => {
-    const v = allVideos.find(item => item.id === id);
+    const v = allVideos.find(item => String(item.id) === String(id));
     if (!v) return;
 
     const row = document.createElement("div");
@@ -505,7 +653,8 @@ function renderCatalog() {
   const q = document.getElementById("search").value.toLowerCase();
   const groups = {};
 
-  allVideos.forEach(v => {
+  // Exclude custom videos here since they are rendered inside the combined Custom Video box above
+  allVideos.filter(v => !v.isCustom).forEach(v => {
     if (!groups[v.category]) groups[v.category] = [];
     groups[v.category].push(v);
   });
@@ -587,21 +736,6 @@ function renderCatalog() {
       preview.rel = "noopener noreferrer";
       preview.textContent = "Preview ↗";
       row.appendChild(preview);
-
-      if (v.isCustom) {
-        const del = document.createElement("button");
-        del.type = "button";
-        del.className = "remove-btn";
-        del.textContent = "Delete";
-        del.title = "Delete saved custom video";
-        del.onclick = () => {
-          selectedOrder = selectedOrder.filter(item => item !== v.id);
-          allVideos = allVideos.filter(item => item !== v.id);
-          saveCustomVideos();
-          renderAll();
-        };
-        row.appendChild(del);
-      }
 
       section.appendChild(row);
     });
@@ -690,7 +824,7 @@ function makeQrDataUrl(text) {
 
 async function generatePDF() {
   const selected = selectedOrder
-    .map(id => allVideos.find(v => v.id === id))
+    .map(id => allVideos.find(v => String(v.id) === String(id)))
     .filter(Boolean);
 
   if (selected.length === 0) {
@@ -803,7 +937,7 @@ async function generatePDF() {
   }
 }
 
-document.getElementById("search").addEventListener("input", renderCatalog);
+document.getElementById("search").addEventListener("input", renderAll);
 init();
 </script>
 </body>
