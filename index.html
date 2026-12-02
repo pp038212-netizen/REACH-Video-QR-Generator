@@ -721,7 +721,7 @@ const DEFAULT_VIDEOS = [
 
 const RX_SLOT_OPTIONS = {
   reps: ["5 reps", "10 reps", "15 reps", "20 reps", "Hold 15 sec", "Hold 30 sec"],
-  sets: ["1 set", "2 sets", "3 sets"],
+  sets: ["1 set", "2 sets", "3 sets", "4 sets", "5 sets", "6 sets"],
   freq: ["1x/day", "2x/day", "3x/day", "5x/day", "Hourly"]
 };
 
@@ -1990,24 +1990,7 @@ async function generatePDF(mode = "download") {
     const showShortUrl = document.getElementById("show-short-url").checked;
 
     const hasTopBanner = Boolean(headerText || notesText);
-    const headerFontSize = isLargePrint ? 18 : 14;
-    const notesFontSize = isLargePrint ? 14 : 12;
-    const notesLineHeight = notesFontSize / 72 * 1.25;
-    const headerLineHeight = headerFontSize / 72 * 1.25;
-
-    const notesWidth = pw - 2 * mx - 1.25;
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(notesFontSize);
-    const wrappedNotes = notesText ? doc.splitTextToSize(notesText, notesWidth) : [];
-
-    const firstLineY = 0.42;
-    const notesStartY = headerText ? (firstLineY + headerLineHeight + 0.04) : firstLineY;
-    const notesBlockHeight = wrappedNotes.length > 0 ? (wrappedNotes.length * notesLineHeight) : 0;
-    const bannerBottomY = hasTopBanner
-      ? (notesText ? (notesStartY + notesBlockHeight + 0.04) : (firstLineY + headerLineHeight + 0.04))
-      : 0.36;
-
-    const topMargin = hasTopBanner ? Math.max(1.05, bannerBottomY + 0.14) : 0.48;
+    const topMargin = hasTopBanner ? 1.24 : 0.48;
     const bottomMargin = 0.42;
     const cw = (pw - 2 * mx) / cols;
     const ch = (ph - topMargin - bottomMargin) / rows;
@@ -2019,30 +2002,29 @@ async function generatePDF(mode = "download") {
 
     function drawPageHeader(pageNum, totalPages) {
       if (!hasTopBanner) return;
+      let yCursor = 0.42;
       if (headerText) {
         doc.setFont("helvetica", "bold");
-        doc.setFontSize(headerFontSize);
+        doc.setFontSize(isLargePrint ? 18 : 14);
         doc.setTextColor(23, 54, 93);
-        const wrappedHeader = doc.splitTextToSize(headerText, pw - 2 * mx - 1.25);
-        doc.text(wrappedHeader[0], mx, firstLineY);
+        doc.text(headerText, mx, yCursor);
+        yCursor += 0.28;
       }
-      if (wrappedNotes.length > 0) {
+      if (notesText) {
         doc.setFont("helvetica", "normal");
-        doc.setFontSize(notesFontSize);
+        doc.setFontSize(isLargePrint ? 14 : 12);
         doc.setTextColor(50, 50, 50);
-        wrappedNotes.forEach((nLine, idx) => {
-          doc.text(nLine, mx, notesStartY + idx * notesLineHeight + (notesFontSize / 72 * 0.85));
-        });
+        const wrapped = doc.splitTextToSize(notesText, pw - 2 * mx - 1.15);
+        doc.text(wrapped[0], mx, yCursor);
       }
       doc.setFont("helvetica", "normal");
       doc.setFontSize(12);
       doc.setTextColor(110, 110, 110);
-      doc.text(`Page ${pageNum} of ${totalPages}`, pw - mx, firstLineY, { align: "right" });
+      doc.text(`Page ${pageNum} of ${totalPages}`, pw - mx, 0.42, { align: "right" });
 
       doc.setDrawColor(200, 208, 218);
       doc.setLineDashPattern([], 0);
-      const dividerY = bannerBottomY + 0.03;
-      doc.line(mx, dividerY, pw - mx, dividerY);
+      doc.line(mx, topMargin - 0.12, pw - mx, topMargin - 0.12);
       doc.setTextColor(0, 0, 0);
     }
 
@@ -2087,12 +2069,12 @@ async function generatePDF(mode = "download") {
       const maxTitleWidth = cw - 0.24;
       const wrappedTitle = doc.splitTextToSize(cleanTitle, maxTitleWidth).slice(0, 2);
       const lineSpacing = titleFontSize / 72 * 1.25;
-      const firstLineYCard = cellTop + 0.26;
+      const firstLineY = cellTop + 0.26;
       wrappedTitle.forEach((line, lineIdx) => {
-        doc.text(line, x + cw / 2, firstLineYCard + lineIdx * lineSpacing, { align: "center" });
+        doc.text(line, x + cw / 2, firstLineY + lineIdx * lineSpacing, { align: "center" });
       });
 
-      let contentTopY = firstLineYCard + (wrappedTitle.length - 1) * lineSpacing + 0.06;
+      let contentTopY = firstLineY + (wrappedTitle.length - 1) * lineSpacing + 0.06;
 
       const rxLabel = getDisplayRxLabel(v);
       doc.setFont("helvetica", "bold");
