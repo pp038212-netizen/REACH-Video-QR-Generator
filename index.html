@@ -1751,4 +1751,419 @@ function renderOrderList() {
       clearRxBtn.title = "Reset to as in video";
       clearRxBtn.onclick = () => {
         rxOverrides[idStr] = "";
-        renderOrderList
+        renderOrderList();
+        renderLiveCardPreview();
+      };
+      rxInputRow.appendChild(clearRxBtn);
+    }
+
+    rxArea.appendChild(rxInputRow);
+
+    const slotGroupsEl = buildSlotGroupsElement(
+      idStr,
+      currentRx,
+      (slot, val) => {
+        if (slot === "__BASELINE__") {
+          rxOverrides[idStr] = "";
+        } else {
+          rxOverrides[idStr] = applySlotOption(rxOverrides[idStr] || "", slot, val);
+        }
+        renderOrderList();
+        renderLiveCardPreview();
+      },
+      () => renderOrderList()
+    );
+    rxArea.appendChild(slotGroupsEl);
+
+    row.appendChild(rxArea);
+    list.appendChild(row);
+  });
+}
+
+function renderCatalog() {
+  const container = document.getElementById("catalog");
+  const q = document.getElementById("search").value.toLowerCase();
+  const groups = {};
+
+  allVideos.filter(v => !v.isCustom).forEach(v => {
+    if (!groups[v.category]) groups[v.category] = [];
+    groups[v.category].push(v);
+  });
+
+  container.innerHTML = "";
+  Object.entries(groups).forEach(([category, vids]) => {
+    const isCollapsed = collapsedCategories.has(category);
+    const section = document.createElement("section");
+    section.className = "category";
+
+    const headerBar = document.createElement("div");
+    headerBar.className = "category-header";
+    headerBar.onclick = () => toggleCategoryCollapse(category);
+
+    const arrow = document.createElement("span");
+    arrow.className = "collapse-arrow";
+    arrow.textContent = isCollapsed ? "▸" : "▾";
+
+    const h2 = document.createElement("h2");
+    h2.textContent = category;
+
+    const countSpan = document.createElement("span");
+    countSpan.className = "cat-count";
+    countSpan.textContent = `(${vids.length})`;
+
+    const allChecked = vids.every(v => selectedOrder.includes(v.id));
+    const catBtn = document.createElement("button");
+    catBtn.type = "button";
+    catBtn.className = "cat-select-btn";
+    catBtn.textContent = allChecked ? `Clear ${category}` : `Select All ${category}`;
+    catBtn.onclick = (e) => toggleCategorySelect(category, e);
+
+    headerBar.appendChild(arrow);
+    headerBar.appendChild(h2);
+    headerBar.appendChild(countSpan);
+    headerBar.appendChild(catBtn);
+    section.appendChild(headerBar);
+
+    let visibleCount = 0;
+    vids.forEach(v => {
+      const isSelected = selectedOrder.includes(v.id);
+      const matchesSearch = (v.title + " " + v.category).toLowerCase().includes(q);
+      const matchesFilter = (!showSelectedOnly || isSelected) && matchesDisciplineFilter(v);
+      const visible = matchesSearch && matchesFilter;
+      if (visible) visibleCount++;
+
+      const row = document.createElement("div");
+      row.className = "video";
+      row.style.display = (!isCollapsed && visible) ? "flex" : "none";
+
+      const label = document.createElement("label");
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = isSelected;
+      cb.onchange = () => toggleVideo(v.id, cb.checked);
+
+      const span = document.createElement("span");
+      span.className = "title";
+      span.textContent = v.title;
+
+      label.appendChild(cb);
+      label.appendChild(span);
+
+      const valid = isValidUrl(v.url);
+      if (!valid) {
+        const warn = document.createElement("span");
+        warn.className = "url-warning";
+        warn.textContent = "⚠ Invalid / Placeholder URL";
+        warn.title = `Current URL (${v.url}) is not a valid web link.`;
+        label.appendChild(warn);
+      }
+
+      row.appendChild(label);
+
+      const preview = document.createElement("a");
+      preview.className = valid ? "preview-link" : "preview-link disabled";
+      preview.href = valid ? v.url : "#";
+      preview.target = "_blank";
+      preview.rel = "noopener noreferrer";
+      preview.textContent = "Preview ↗";
+      row.appendChild(preview);
+
+      section.appendChild(row);
+    });
+
+    if (visibleCount === 0 && (q || showSelectedOnly || activeDiscipline !== "ALL")) {
+      section.style.display = "none";
+    }
+    container.appendChild(section);
+  });
+}
+
+function selectAll() {
+  allVideos.forEach(v => {
+    if (!selectedOrder.includes(v.id)) {
+      selectedOrder.push(v.id);
+      if (rxOverrides[String(v.id)] === undefined) rxOverrides[String(v.id)] = "";
+    }
+  });
+  activePresetName = "All Videos";
+  renderAll();
+}
+
+function clearAll() {
+  selectedOrder = [];
+  titleOverrides = {};
+  rxOverrides = {};
+  activePresetName = "";
+  editingOrderId = null;
+  renderAll();
+}
+
+function addCustomVideo() {
+  const titleEl = document.getElementById("custom-title");
+  const urlEl = document.getElementById("custom-url");
+  const title = titleEl.value.trim();
+  const url = urlEl.value.trim();
+
+  if (!title || !url) {
+    alert("Please enter both a title and a URL.");
+    return;
+  }
+  if (!isValidUrl(url)) {
+    const proceed = confirm("Warning: That URL does not start with http:// or https://. Add it anyway?");
+    if (!proceed) return;
+  }
+
+  const newId = "custom-" + Date.now();
+  allVideos.push({ id: newId, category: "Custom", title: title, url: url, isCustom: true });
+  selectedOrder.push(newId);
+  rxOverrides[newId] = "";
+  activePresetName = "";
+  saveCustomVideos();
+
+  titleEl.value = "";
+  urlEl.value = "";
+  showStatus("Custom video saved to browser!");
+  renderAll();
+}
+
+function makeQrDataUrl(text) {
+  return new Promise((resolve) => {
+    const staging = document.getElementById("qr-staging");
+    staging.innerHTML = "";
+    new QRCode(staging, {
+      text: text,
+      width: 360,
+      height: 360,
+      colorDark: "#000000",
+      colorLight: "#ffffff",
+      correctLevel: QRCode.CorrectLevel.M
+    });
+    setTimeout(() => {
+      const canvas = staging.querySelector("canvas");
+      if (canvas) {
+        resolve(canvas.toDataURL("image/png"));
+      } else {
+        const img = staging.querySelector("img");
+        resolve(img ? img.src : "");
+      }
+    }, 30);
+  });
+}
+
+async function generatePDF(mode = "download") {
+  const selected = selectedOrder
+    .map(id => allVideos.find(v => String(v.id) === String(id)))
+    .filter(Boolean);
+
+  if (selected.length === 0) {
+    alert("Please select at least one video.");
+    return;
+  }
+
+  const invalidItems = selected.filter(v => !isValidUrl(v.url));
+  if (invalidItems.length > 0) {
+    const names = invalidItems.map(v => getEffectivePdfTitle(v)).join(", ");
+    const proceed = confirm(`Warning: The following selected item(s) have a placeholder or invalid URL and will not open a valid video when scanned:\n\n${names}\n\nGenerate PDF anyway?`);
+    if (!proceed) return;
+  }
+
+  const dlBtn = document.getElementById("gen-btn");
+  const prBtn = document.getElementById("print-btn");
+  dlBtn.disabled = true;
+  prBtn.disabled = true;
+  if (mode === "print") prBtn.textContent = "Preparing Print...";
+  else dlBtn.textContent = "Generating PDF...";
+
+  try {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: "portrait", unit: "in", format: "letter" });
+    const pw = 8.5, ph = 11.0;
+    const cardsPerPage = getCardsPerPage();
+    const isLargePrint = cardsPerPage === 4;
+    const cols = 2;
+    const rows = isLargePrint ? 2 : 3;
+    const mx = 0.48;
+
+    const headerText = document.getElementById("handout-header").value.trim();
+    const notesText = document.getElementById("handout-notes").value.trim();
+    const drawCutLines = document.getElementById("cut-lines").checked;
+    const showShortUrl = document.getElementById("show-short-url").checked;
+
+    const hasTopBanner = Boolean(headerText || notesText);
+    const headerFontSize = isLargePrint ? 18 : 14;
+    const notesFontSize = isLargePrint ? 14 : 12;
+    const notesLineHeight = notesFontSize / 72 * 1.25;
+    const headerLineHeight = headerFontSize / 72 * 1.25;
+
+    const notesWidth = pw - 2 * mx - 1.25;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(notesFontSize);
+    const wrappedNotes = notesText ? doc.splitTextToSize(notesText, notesWidth) : [];
+
+    const firstLineY = 0.42;
+    const notesStartY = headerText ? (firstLineY + headerLineHeight + 0.04) : firstLineY;
+    const notesBlockHeight = wrappedNotes.length > 0 ? (wrappedNotes.length * notesLineHeight) : 0;
+    const bannerBottomY = hasTopBanner
+      ? (notesText ? (notesStartY + notesBlockHeight + 0.04) : (firstLineY + headerLineHeight + 0.04))
+      : 0.36;
+
+    const topMargin = hasTopBanner ? Math.max(1.05, bannerBottomY + 0.14) : 0.48;
+    const bottomMargin = 0.42;
+    const cw = (pw - 2 * mx) / cols;
+    const ch = (ph - topMargin - bottomMargin) / rows;
+
+    const titleFontSize = isLargePrint ? 18 : 14;
+    const rxFontSize = isLargePrint ? 15 : 12;
+    const scanFontSize = isLargePrint ? 14 : 12;
+    const urlFontSize = isLargePrint ? 14 : 12;
+
+    function drawPageHeader(pageNum, totalPages) {
+      if (!hasTopBanner) return;
+      if (headerText) {
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(headerFontSize);
+        doc.setTextColor(23, 54, 93);
+        const wrappedHeader = doc.splitTextToSize(headerText, pw - 2 * mx - 1.25);
+        doc.text(wrappedHeader[0], mx, firstLineY);
+      }
+      if (wrappedNotes.length > 0) {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(notesFontSize);
+        doc.setTextColor(50, 50, 50);
+        wrappedNotes.forEach((nLine, idx) => {
+          doc.text(nLine, mx, notesStartY + idx * notesLineHeight + (notesFontSize / 72 * 0.85));
+        });
+      }
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(12);
+      doc.setTextColor(110, 110, 110);
+      doc.text(`Page ${pageNum} of ${totalPages}`, pw - mx, firstLineY, { align: "right" });
+
+      doc.setDrawColor(200, 208, 218);
+      doc.setLineDashPattern([], 0);
+      const dividerY = bannerBottomY + 0.03;
+      doc.line(mx, dividerY, pw - mx, dividerY);
+      doc.setTextColor(0, 0, 0);
+    }
+
+    const totalPages = Math.ceil(selected.length / cardsPerPage);
+
+    for (let i = 0; i < selected.length; i++) {
+      const v = selected[i];
+      const pos = i % cardsPerPage;
+      const pageNum = Math.floor(i / cardsPerPage) + 1;
+
+      if (pos === 0) {
+        if (i > 0) doc.addPage();
+        drawPageHeader(pageNum, totalPages);
+      }
+
+      const col = pos % cols;
+      const row = Math.floor(pos / cols);
+      const x = mx + col * cw;
+      const cellTop = topMargin + row * ch;
+
+      if (drawCutLines) {
+        doc.setDrawColor(203, 213, 225);
+        doc.setLineWidth(0.014);
+        doc.setLineDashPattern([0.045, 0.045], 0);
+        const bx = x + 0.04;
+        const by = cellTop + 0.04;
+        const bw = cw - 0.08;
+        const bh = ch - 0.08;
+        if (typeof doc.roundedRect === "function") {
+          doc.roundedRect(bx, by, bw, bh, 0.06, 0.06, "S");
+        } else {
+          doc.rect(bx, by, bw, bh, "S");
+        }
+        doc.setLineDashPattern([], 0);
+        doc.setLineWidth(0.01);
+      }
+
+      const cleanTitle = getEffectivePdfTitle(v);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(titleFontSize);
+      doc.setTextColor(17, 24, 39);
+      const maxTitleWidth = cw - 0.24;
+      const wrappedTitle = doc.splitTextToSize(cleanTitle, maxTitleWidth).slice(0, 2);
+      const lineSpacing = titleFontSize / 72 * 1.25;
+      const firstLineYCard = cellTop + 0.26;
+      wrappedTitle.forEach((line, lineIdx) => {
+        doc.text(line, x + cw / 2, firstLineYCard + lineIdx * lineSpacing, { align: "center" });
+      });
+
+      let contentTopY = firstLineYCard + (wrappedTitle.length - 1) * lineSpacing + 0.06;
+
+      const rxLabel = getDisplayRxLabel(v);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(rxFontSize);
+      const maxRxWidth = cw - 0.28;
+      const wrappedRx = doc.splitTextToSize(rxLabel, maxRxWidth).slice(0, 2);
+      const rxLineH = rxFontSize / 72 * 1.25;
+      const boxHeight = wrappedRx.length * rxLineH + 0.08;
+      const boxWidth = Math.min(cw - 0.24, Math.max(...wrappedRx.map(l => doc.getTextWidth(l))) + 0.24);
+      const boxX = x + (cw - boxWidth) / 2;
+      const boxY = contentTopY + 0.07;
+
+      doc.setFillColor(240, 253, 250);
+      doc.setDrawColor(153, 246, 228);
+      doc.setLineDashPattern([], 0);
+      doc.roundedRect(boxX, boxY, boxWidth, boxHeight, 0.04, 0.04, "FD");
+
+      doc.setTextColor(15, 118, 110);
+      wrappedRx.forEach((rLine, rIdx) => {
+        doc.text(rLine, x + cw / 2, boxY + (rxFontSize / 72 * 0.92) + rIdx * rxLineH, { align: "center" });
+      });
+
+      contentTopY = boxY + boxHeight + 0.05;
+
+      const shortUrl = showShortUrl ? getShortDisplayUrl(v.url) : "";
+      const urlLineH = urlFontSize / 72 * 1.2;
+      const scanLineH = scanFontSize / 72 * 1.2;
+      const urlBottomY = cellTop + ch - 0.15;
+      const scanLabelY = shortUrl ? (urlBottomY - urlLineH) : (cellTop + ch - 0.18);
+      const footerTopY = scanLabelY - scanLineH + 0.02;
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(scanFontSize);
+      doc.setTextColor(55, 65, 81);
+      doc.text("Scan to watch video", x + cw / 2, scanLabelY, { align: "center" });
+
+      if (shortUrl) {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(urlFontSize);
+        doc.setTextColor(95, 105, 120);
+        const wrappedUrl = doc.splitTextToSize(shortUrl, cw - 0.24);
+        doc.text(wrappedUrl[0], x + cw / 2, urlBottomY, { align: "center" });
+      }
+
+      const availableForQr = Math.max(0.75, footerTopY - contentTopY - 0.06);
+      const maxQrCap = isLargePrint ? 1.85 : 1.15;
+      const qrSize = Math.min(maxQrCap, availableForQr);
+
+      const qrDataUrl = await makeQrDataUrl(v.url);
+      const qx = x + (cw - qrSize) / 2;
+      const qy = contentTopY + Math.max(0.02, (footerTopY - contentTopY - qrSize) / 2);
+      doc.addImage(qrDataUrl, "PNG", qx, qy, qrSize, qrSize);
+    }
+
+    if (mode === "print") {
+      doc.autoPrint();
+      const blobUrl = doc.output("bloburl");
+      window.open(blobUrl, "_blank");
+    } else {
+      doc.save(buildPdfFilename(headerText, activePresetName));
+    }
+  } finally {
+    dlBtn.disabled = false;
+    prBtn.disabled = false;
+    dlBtn.textContent = "Download QR PDF";
+    prBtn.textContent = "Print PDF";
+  }
+}
+
+document.getElementById("search").addEventListener("input", renderAll);
+init();
+</script>
+</body>
+</html>
