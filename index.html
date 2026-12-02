@@ -418,9 +418,10 @@
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
+    gap: 8px;
   }
   .preview-banner-title { font-size: 13px; font-weight: bold; color: #17365d; }
-  .preview-banner-notes { font-size: 10.5px; color: #475569; margin-top: 2px; }
+  .preview-banner-notes { font-size: 10.5px; color: #475569; margin-top: 2px; line-height: 1.3; }
   .preview-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -1578,6 +1579,7 @@ function renderOrderList() {
       if (dragSourceIndex === null || dragSourceIndex === idx) return;
       const moved = selectedOrder.splice(dragSourceIndex, 1)[0];
       selectedOrder.splice(idx, 0, moved);
+      activePresetName = "";
       renderAll();
     };
 
@@ -1612,6 +1614,7 @@ function renderOrderList() {
         if (!val || val === def) delete titleOverrides[idStr];
         else titleOverrides[idStr] = val;
         editingOrderId = null;
+        activePresetName = "";
         renderAll();
       };
 
@@ -1660,6 +1663,7 @@ function renderOrderList() {
       resetBtn.title = "Reset to default card title";
       resetBtn.onclick = () => {
         delete titleOverrides[idStr];
+        activePresetName = "";
         renderAll();
       };
       controls.appendChild(resetBtn);
@@ -1673,6 +1677,7 @@ function renderOrderList() {
     upBtn.disabled = idx === 0;
     upBtn.onclick = () => {
       [selectedOrder[idx - 1], selectedOrder[idx]] = [selectedOrder[idx], selectedOrder[idx - 1]];
+      activePresetName = "";
       renderAll();
     };
 
@@ -1684,6 +1689,7 @@ function renderOrderList() {
     downBtn.disabled = idx === selectedOrder.length - 1;
     downBtn.onclick = () => {
       [selectedOrder[idx + 1], selectedOrder[idx]] = [selectedOrder[idx], selectedOrder[idx + 1]];
+      activePresetName = "";
       renderAll();
     };
 
@@ -1718,6 +1724,7 @@ function renderOrderList() {
     rxInput.placeholder = "as in video";
     rxInput.oninput = () => {
       rxOverrides[idStr] = rxInput.value;
+      activePresetName = "";
       rxInput.className = rxInput.value.trim() ? "rx-input has-value" : "rx-input";
       const slotWrap = rxArea.querySelector(".rx-slot-groups");
       if (slotWrap) {
@@ -1730,6 +1737,7 @@ function renderOrderList() {
             } else {
               rxOverrides[idStr] = applySlotOption(rxOverrides[idStr] || "", slot, val);
             }
+            activePresetName = "";
             renderOrderList();
             renderLiveCardPreview();
           },
@@ -1751,6 +1759,7 @@ function renderOrderList() {
       clearRxBtn.title = "Reset to as in video";
       clearRxBtn.onclick = () => {
         rxOverrides[idStr] = "";
+        activePresetName = "";
         renderOrderList();
         renderLiveCardPreview();
       };
@@ -1768,6 +1777,7 @@ function renderOrderList() {
         } else {
           rxOverrides[idStr] = applySlotOption(rxOverrides[idStr] || "", slot, val);
         }
+        activePresetName = "";
         renderOrderList();
         renderLiveCardPreview();
       },
@@ -1989,8 +1999,30 @@ async function generatePDF(mode = "download") {
     const drawCutLines = document.getElementById("cut-lines").checked;
     const showShortUrl = document.getElementById("show-short-url").checked;
 
-    const hasTopBanner = Boolean(headerText || notesText);
-    const topMargin = hasTopBanner ? 1.24 : 0.48;
+    const hasHeader = Boolean(headerText);
+    const hasNotes = Boolean(notesText);
+    const hasTopBanner = hasHeader || hasNotes;
+
+    const notesFontSize = isLargePrint ? 13.5 : 11.5;
+    const notesLineHeight = (notesFontSize / 72) * 1.25;
+    const notesMaxWidth = pw - 2 * mx - (hasHeader ? 0 : 1.15);
+
+    let wrappedNotes = [];
+    if (hasNotes) {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(notesFontSize);
+      wrappedNotes = doc.splitTextToSize(notesText, notesMaxWidth).slice(0, 3);
+    }
+
+    let bannerBottomY = 0.42;
+    if (hasHeader) {
+      bannerBottomY += 0.26;
+    }
+    if (wrappedNotes.length > 0) {
+      bannerBottomY += (wrappedNotes.length - 1) * notesLineHeight + 0.08;
+    }
+
+    const topMargin = hasTopBanner ? (bannerBottomY + 0.22) : 0.48;
     const bottomMargin = 0.42;
     const cw = (pw - 2 * mx) / cols;
     const ch = (ph - topMargin - bottomMargin) / rows;
@@ -2008,14 +2040,15 @@ async function generatePDF(mode = "download") {
         doc.setFontSize(isLargePrint ? 18 : 14);
         doc.setTextColor(23, 54, 93);
         doc.text(headerText, mx, yCursor);
-        yCursor += 0.28;
+        yCursor += 0.26;
       }
-      if (notesText) {
+      if (wrappedNotes.length > 0) {
         doc.setFont("helvetica", "normal");
-        doc.setFontSize(isLargePrint ? 14 : 12);
+        doc.setFontSize(notesFontSize);
         doc.setTextColor(50, 50, 50);
-        const wrapped = doc.splitTextToSize(notesText, pw - 2 * mx - 1.15);
-        doc.text(wrapped[0], mx, yCursor);
+        wrappedNotes.forEach((line, idx) => {
+          doc.text(line, mx, yCursor + idx * notesLineHeight);
+        });
       }
       doc.setFont("helvetica", "normal");
       doc.setFontSize(12);
@@ -2132,7 +2165,10 @@ async function generatePDF(mode = "download") {
     if (mode === "print") {
       doc.autoPrint();
       const blobUrl = doc.output("bloburl");
-      window.open(blobUrl, "_blank");
+      const printWin = window.open(blobUrl, "_blank");
+      if (!printWin) {
+        showStatus("Pop-up blocked — please allow pop-ups to print.");
+      }
     } else {
       doc.save(buildPdfFilename(headerText, activePresetName));
     }
